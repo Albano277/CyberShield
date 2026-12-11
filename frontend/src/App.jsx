@@ -1,0 +1,315 @@
+import { useEffect, useState } from 'react'
+import './App.css'
+
+const API_URL =
+  import.meta.env.VITE_API_URL || 'http://localhost:8080'
+
+const severities = ['Low', 'Medium', 'High', 'Critical']
+const statuses = ['Open', 'Investigating', 'Resolved']
+
+async function apiRequest(path, options = {}) {
+  const response = await fetch(`${API_URL}${path}`, options)
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Request failed')
+  }
+
+  return data
+}
+
+function App() {
+  const [incidents, setIncidents] = useState([])
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [severity, setSeverity] = useState('Medium')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [connected, setConnected] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+
+  // Load incidents from the backend
+  useEffect(() => {
+    apiRequest('/api/incidents')
+      .then(data => {
+        setIncidents(data)
+        setConnected(true)
+        setError('')
+      })
+      .catch(() => {
+        setConnected(false)
+        setError('Unable to connect to the backend.')
+      })
+  }, [])
+
+  // Report a new incident
+  async function reportIncident(event) {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+    setSubmitting(true)
+
+    try {
+      const incident = await apiRequest('/api/incidents', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          severity
+        })
+      })
+
+      setIncidents(previous => [...previous, incident])
+      setTitle('')
+      setDescription('')
+      setSeverity('Medium')
+      setConnected(true)
+      setMessage('Incident reported successfully.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Update investigation status
+  async function updateStatus(id, status) {
+    setError('')
+    setMessage('')
+
+    try {
+      const updated = await apiRequest(
+        `/api/incidents/${id}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ status })
+        }
+      )
+
+      setIncidents(previous =>
+        previous.map(incident =>
+          incident.id === id ? updated : incident
+        )
+      )
+
+      setConnected(true)
+      setMessage('Incident status updated successfully.')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <main className="dashboard">
+
+      <header className="dashboard-header">
+        <div>
+          <span className="brand-label">
+            SECURITY OPERATIONS
+          </span>
+
+          <h1>CyberShield</h1>
+
+          <p>Cybersecurity Incident Management System</p>
+        </div>
+
+        <span className={connected
+          ? 'connection online'
+          : 'connection offline'}>
+          {connected
+            ? 'Backend Connected'
+            : 'Backend Disconnected'}
+        </span>
+      </header>
+
+      <section className="stats-grid">
+
+        <article className="stat-card total">
+          <h3>Total Incidents</h3>
+          <strong>{incidents.length}</strong>
+        </article>
+
+        <article className="stat-card open">
+          <h3>Open</h3>
+          <strong>
+            {incidents.filter(
+              i => i.status === 'Open'
+            ).length}
+          </strong>
+        </article>
+
+        <article className="stat-card investigating">
+          <h3>Investigating</h3>
+          <strong>
+            {incidents.filter(
+              i => i.status === 'Investigating'
+            ).length}
+          </strong>
+        </article>
+
+        <article className="stat-card resolved">
+          <h3>Resolved</h3>
+          <strong>
+            {incidents.filter(
+              i => i.status === 'Resolved'
+            ).length}
+          </strong>
+        </article>
+
+      </section>
+
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <p className="success-message" role="status">
+          {message}
+        </p>
+      )}
+
+      <section className="panel">
+        <h2>Report a Cybersecurity Incident</h2>
+
+        <p>Submit and classify a new security incident.</p>
+
+        <form onSubmit={reportIncident}>
+
+          <label htmlFor="title">Incident Title</label>
+
+          <input
+            id="title"
+            type="text"
+            placeholder="Suspicious Login Attempt"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            required
+          />
+
+          <label htmlFor="description">Description</label>
+
+          <textarea
+            id="description"
+            placeholder="Describe the security incident..."
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            rows={4}
+            required
+          />
+
+          <label htmlFor="severity">Severity Level</label>
+
+          <select
+            id="severity"
+            value={severity}
+            onChange={e => setSeverity(e.target.value)}
+          >
+            {severities.map(level => (
+              <option key={level} value={level}>
+                {level}
+              </option>
+            ))}
+          </select>
+
+          <button type="submit" disabled={submitting}>
+            {submitting
+              ? 'Submitting...'
+              : 'Report Incident'}
+          </button>
+
+        </form>
+      </section>
+
+      <section className="panel">
+        <h2>Incident Management</h2>
+
+        <p>Monitor incidents and investigation progress.</p>
+
+        {incidents.length === 0 ? (
+          <p className="empty-state">
+            No incidents reported yet.
+          </p>
+        ) : (
+          <div className="table-wrapper">
+
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Incident</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Reported</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {incidents.map(incident => (
+                  <tr key={incident.id}>
+
+                    <td>#{incident.id}</td>
+
+                    <td>
+                      <strong>{incident.title}</strong>
+                      <p>{incident.description}</p>
+                    </td>
+
+                    <td>
+                      <span className={
+                        `severity ${incident.severity.toLowerCase()}`
+                      }>
+                        {incident.severity}
+                      </span>
+                    </td>
+
+                    <td>
+                      <select
+                        aria-label={`Status for incident ${incident.id}`}
+                        value={incident.status}
+                        onChange={e =>
+                          updateStatus(
+                            incident.id,
+                            e.target.value
+                          )
+                        }
+                      >
+                        {statuses.map(status => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+
+                    <td>
+                      {new Date(
+                        incident.createdAt
+                      ).toLocaleString()}
+                    </td>
+
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+          </div>
+        )}
+      </section>
+
+      <footer>
+        CyberShield | Modern Technologies | MVP 2026
+      </footer>
+
+    </main>
+  )
+}
+
+export default App
