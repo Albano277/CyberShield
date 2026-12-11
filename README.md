@@ -123,7 +123,7 @@ AI-generated recommendations and code will be reviewed, tested, and validated be
 ## Project Resources
 
 - [Jira Project Board](https://cybershieldalbano.atlassian.net/jira/software/projects/CS/boards/1/backlog)
-- Confluence Documentation: Pending
+- [Confluence Documentation](https://cybershieldalbano.atlassian.net/wiki/spaces/CS/pages/753673/CyberShield+Project+Overview)
 - Google Cloud Deployment: Pending
 
 ## Setup and Installation
