@@ -1,0 +1,21 @@
+# Exclude installed dependencies and npm diagnostic logs.
+node_modules
+npm-debug.log*
+
+# Exclude Git metadata.
+.git
+
+# Exclude environment files, which may contain secrets.
+.env
+.env.*
+*.env
+
+# Exclude test coverage reports.
+coverage
+coverage/**
+
+# Exclude temporary and editor-generated files.
+*.tmp
+*.temp
+*.swp
+*~

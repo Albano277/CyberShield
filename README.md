@@ -12,14 +12,15 @@ This project is being developed from scratch as part of CMP2600 - Modern Technol
 
 CyberShield is currently in Sprint 1 — MVP Development.
 
-As of December 10, 2026, the Node.js and Express backend,
-incident management API, and React frontend dashboard have
-been implemented. GitHub Copilot and ChatGPT have supported
-development, troubleshooting, and interface design.
+As of December 11, 2026, the Node.js and Express backend,
+incident management API, React frontend dashboard, and
+local Docker containerization have been implemented.
+The local incident workflow is implemented; its manual
+verification is documented below.
 
-Frontend-to-backend integration, Google Cloud Firestore,
-automated testing, Docker containerization, and Google
-Cloud Run deployment remain in progress or pending.
+Incident data is temporarily stored in process memory.
+Permanent Google Cloud Firestore integration, automated
+testing, and Google Cloud Run deployment remain pending.
 
 ## Planned Features
 
@@ -46,9 +47,9 @@ Cloud Run deployment remain in progress or pending.
 |---|---|
 | Frontend | React and Vite |
 | Backend | Node.js and Express |
-| Database | Google Cloud Firestore |
-| Local Database Testing | Firestore Emulator |
-| Containerization | Docker and Docker Compose |
+| Database | Google Cloud Firestore (planned; not integrated) |
+| Local Database Testing | Firestore Emulator (planned) |
+| Containerization | Docker and Docker Compose (local configuration complete) |
 | Cloud Deployment | Google Cloud Run |
 | CI/CD Automation | GitHub Actions |
 | Version Control | Git and GitHub |
@@ -65,7 +66,7 @@ December 7-13, 2026
 - Implement viewing saved incidents.
 - Implement investigation status tracking.
 - Configure the automated testing environment.
-- Configure Docker and Docker Compose.
+- [x] Configure Docker and Docker Compose.
 - Attempt initial Google Cloud Run deployment.
 
 ### Sprint 2 - Production Ready
@@ -93,11 +94,15 @@ December 17-20, 2026
 
     CyberShield/
     ├── frontend/
+    │   ├── Dockerfile
+    │   └── .dockerignore
     ├── backend/
+    │   ├── Dockerfile
+    │   └── .dockerignore
     ├── docs/
     ├── .github/
     │   └── workflows/
-    ├── docker-compose.yml
+    ├── compose.yaml
     ├── .gitignore
     └── README.md
 
@@ -128,6 +133,7 @@ ChatGPT assisted with:
 - Troubleshooting conflicting Vite CSS styles.
 - Git feature branch and commit workflow guidance.
 - Jira and Confluence documentation.
+- Docker configuration, Compose orchestration, and container troubleshooting.
 
 ### GitHub Copilot
 
@@ -153,6 +159,43 @@ to create responsive incident statistic cards:
 }
 ``` 
 
+### Docker Containerization Assistance
+
+AI-assisted development supported the Docker milestone by:
+
+- Correcting backend `/app` ownership before switching to the `node` user, so `npm ci` can run without root privileges.
+- Including the existing frontend `public` directory in the Vite build stage.
+- Configuring Docker Compose to build both services, publish their local ports, pass the browser-facing `VITE_API_URL`, and connect them to a shared bridge network.
+
+The backend Dockerfile applies least privilege during dependency installation and runtime:
+
+```dockerfile
+RUN chown node:node /app
+COPY --chown=node:node package.json package-lock.json ./
+USER node
+RUN npm ci --omit=dev
+```
+
+The frontend Dockerfile separates the Node.js build from its unprivileged Nginx runtime:
+
+```dockerfile
+FROM node:22-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html vite.config.js ./
+COPY src ./src
+COPY public ./public
+ARG VITE_API_URL=http://localhost:8080
+ENV VITE_API_URL=${VITE_API_URL}
+RUN npm run build
+
+FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 8080
+CMD ["nginx", "-g", "daemon off;"]
+```
+
 ### AI Impact and Human Review
 
 AI-assisted development accelerated frontend implementation
@@ -162,8 +205,9 @@ The generated CSS was reviewed, applied, and visually
 verified in the browser. Conflicting default Vite styles
 were identified and corrected.
 
-Frontend-to-backend integration and end-to-end testing
-remain pending.
+The Docker and local API configuration was reviewed against
+the application requirements. Automated tests and
+browser-based end-to-end testing remain pending.
 
 AI-generated code is subject to human review, security
 considerations, and functional testing before production
@@ -199,7 +243,8 @@ screenshots are documented in Confluence.
 
 ### Prerequisites
 
-- Node.js and npm
+- Node.js and npm for running the frontend and backend outside Docker.
+- Docker Engine and Docker Compose v2 (Docker Desktop on Windows or macOS, or Docker Engine with the Compose plugin on Linux).
 - Git
 - Visual Studio Code
 - Windows PowerShell or another compatible terminal
@@ -246,20 +291,116 @@ http://localhost:5173/
   the frontend API configuration is correct.
 - If frontend styling appears incorrect, check App.css
   and index.css for conflicting global styles.
+- If Docker commands report that the Engine is unavailable,
+  start Docker Desktop and wait for the Engine to become
+  ready. On Linux, start the Docker service, then verify
+  connectivity with `docker info` and check Compose with
+  `docker compose version`.
+- If a port is already in use, identify the process using
+  host port 3000 or 8080 and stop it, or change the host-side
+  port mapping in `compose.yaml`. If changing the backend's
+  host port, also update the frontend build argument
+  `VITE_API_URL` to the new browser-accessible backend URL
+  and rebuild the frontend.
+  On Windows PowerShell, inspect listeners with
+  `Get-NetTCPConnection -LocalPort 3000,8080 -State Listen`;
+  on Linux, use `sudo ss -ltnp | grep -E ':(3000|8080)'`.
+  For example, map a conflicting frontend host port as
+  `"3001:8080"`. If host port 8080 is occupied, map the
+  backend as `"8081:8080"` and set `VITE_API_URL` to
+  `http://localhost:8081` before rebuilding.
 
 ### Automated Testing
 
-Automated testing configuration is pending.
+Automated testing is not yet configured. The manual
+verification below is not a substitute for an automated
+test suite.
 
 ### Docker Containerization
 
-Dockerfiles and Docker Compose configuration are pending.
+Docker containerization is configured for local development:
+
+- `backend/Dockerfile` uses `node:22-slim`, installs production
+  dependencies with `npm ci --omit=dev`, and runs as the
+  non-root `node` user.
+- `frontend/Dockerfile` builds the React/Vite app with
+  `node:22-slim`, then serves `dist` with the unprivileged
+  `nginxinc/nginx-unprivileged` image on container port 8080.
+- `backend/.dockerignore` and `frontend/.dockerignore` exclude
+  local dependencies, generated output, Git metadata, npm
+  debug logs, environment files, coverage, and temporary files.
+- `compose.yaml` builds both services and connects them to a
+  shared Docker bridge network. The frontend receives
+  `VITE_API_URL=http://localhost:8080` at build time because
+  API requests originate in the user's browser. Neither service
+  overrides its Dockerfile's non-root runtime configuration.
+
+#### Start the Docker Services
+
+Run these commands from the repository root after confirming
+the Docker Engine is running:
+
+```sh
+docker compose up --build -d
+docker compose ps
+```
+
+Open the application and API at:
+
+- Frontend: [http://localhost:3000](http://localhost:3000)
+- Backend: [http://localhost:8080](http://localhost:8080)
+
+Verify backend health and retrieve the current incident list
+(PowerShell; use `curl` on Linux or macOS):
+
+```sh
+curl.exe -f http://localhost:8080/api/health
+curl.exe -f http://localhost:8080/api/incidents
+```
+
+In PowerShell, manually report a High-severity incident, retrieve
+it, and update its investigation status:
+
+```powershell
+$incident = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/incidents" `
+  -ContentType "application/json" `
+  -Body (@{
+    title = "Suspicious login attempt"
+    description = "Manual verification incident"
+    severity = "High"
+  } | ConvertTo-Json)
+
+$incident
+$incidents = Invoke-RestMethod -Uri "http://localhost:8080/api/incidents"
+$incidents | Where-Object { $_.id -eq $incident.id }
+
+Invoke-RestMethod `
+  -Method Patch `
+  -Uri "http://localhost:8080/api/incidents/$($incident.id)" `
+  -ContentType "application/json" `
+  -Body (@{ status = "Investigating" } | ConvertTo-Json)
+```
+
+Manual verification confirmed incident reporting, severity
+classification, retrieval, and investigation status updates.
+Use `docker compose logs --tail=100` to inspect service logs.
+Stop and remove the containers and network with:
+
+```sh
+docker compose down
+```
+
+Incident records are currently held in backend process memory
+and are lost when that process or container restarts. Permanent
+Firestore integration and persistent storage remain pending.
 
 ### Cloud Deployment
 
-Google Cloud Run deployment is planned for Sprint 1.
-Deployment instructions and the application URL will
-be added following the initial deployment attempt.
+Google Cloud Run deployment remains pending. No cloud
+deployment has been completed; deployment instructions and
+the application URL will be added after a deployment attempt.
 
 
 ## Future Enhancements
