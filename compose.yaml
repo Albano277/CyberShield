@@ -1,0 +1,32 @@
+services:
+  backend:
+    # Build the API from its existing Dockerfile; its non-root configuration is preserved.
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    # Publish the backend API on port 8080 of the host.
+    ports:
+      - "8080:8080"
+    # Attach the API to the shared application network.
+    networks:
+      - app-network
+
+  frontend:
+    # Build the React app from its existing Dockerfile.
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Browser-based API requests use the host-published backend port.
+        VITE_API_URL: "http://localhost:8080"
+    # Publish the frontend on host port 3000; Nginx listens on container port 8080.
+    ports:
+      - "3000:8080"
+    # Attach the frontend container to the same bridge network as the API.
+    networks:
+      - app-network
+
+networks:
+  # A shared Docker bridge network for communication between the services.
+  app-network:
+    driver: bridge
