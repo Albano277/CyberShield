@@ -1,0 +1,26 @@
+# Exclude local dependencies and generated build output.
+node_modules
+dist
+
+# Exclude Git metadata from the Docker build context.
+.git
+
+# Exclude npm diagnostic logs.
+npm-debug.log*
+
+# Exclude environment files, which may contain secrets.
+.env
+.env.*
+*.env
+
+# Exclude test coverage reports.
+coverage
+
+# Exclude temporary and editor-generated files.
+*.tmp
+*.temp
+*.swp
+*.bak
+*~
+
+# Keep package manifests, Vite configuration, and the public and src directories available to the build.
