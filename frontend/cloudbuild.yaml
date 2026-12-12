@@ -1,0 +1,12 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--build-arg'
+      - 'VITE_API_URL=https://cybershield-backend-673868771437.us-central1.run.app'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/cybershield-albano/cloud-run-source-deploy/cybershield-frontend:latest'
+      - '.'
+
+images:
+  - 'us-central1-docker.pkg.dev/cybershield-albano/cloud-run-source-deploy/cybershield-frontend:latest'
