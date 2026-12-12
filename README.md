@@ -10,17 +10,13 @@ This project is being developed from scratch as part of CMP2600 - Modern Technol
 
 ## Project Status
 
-CyberShield is currently in Sprint 1 — MVP Development.
+CyberShield has reached its Sprint 1 MVP milestone.
 
-As of December 11, 2026, the Node.js and Express backend,
-incident management API, React frontend dashboard, and
-local Docker containerization have been implemented.
-The local incident workflow is implemented; its manual
-verification is documented below.
+As of December 12, 2026, the Node.js and Express backend, React frontend dashboard, incident management API, Docker containerization, and Google Cloud Run deployment have been successfully implemented.
 
-Incident data is temporarily stored in process memory.
-Permanent Google Cloud Firestore integration, automated
-testing, and Google Cloud Run deployment remain pending.
+Manual testing in both local Docker containers and Google Cloud confirmed incident reporting, severity classification, incident retrieval, investigation status tracking, and input validation.
+
+Incident data is temporarily stored in process memory. Permanent Google Cloud Firestore integration, automated testing, authorization controls, and complete CI/CD automation are deferred to Sprint 2.
 
 ## Planned Features
 
@@ -58,6 +54,16 @@ testing, and Google Cloud Run deployment remain pending.
 | AI Development Tools | GitHub Copilot and ChatGPT |
 
 ## Development Roadmap
+### Sprint 1 — MVP Development
+
+- [x] Implement core incident reporting and severity classification.
+- [x] Implement basic incident retrieval and display.
+- [x] Implement investigation status tracking.
+- [x] Configure Docker and Docker Compose.
+- [x] Deploy frontend and backend to Google Cloud Run.
+- [x] Perform manual application and input validation testing.
+- [ ] Configure automated testing — deferred to Sprint 2.
+- [ ] Integrate Firestore persistent storage and Firestore Emulator — deferred to Sprint 2.
 
 ### Sprint 1 - MVP Development
 December 7-13, 2026
@@ -92,19 +98,20 @@ December 17-20, 2026
 
 ## Planned Repository Structure
 
-    CyberShield/
-    ├── frontend/
-    │   ├── Dockerfile
-    │   └── .dockerignore
-    ├── backend/
-    │   ├── Dockerfile
-    │   └── .dockerignore
-    ├── docs/
-    ├── .github/
-    │   └── workflows/
-    ├── compose.yaml
-    ├── .gitignore
-    └── README.md
+  CyberShield/
+├── frontend/
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   └── cloudbuild.yaml
+├── backend/
+│   ├── Dockerfile
+│   └── .dockerignore
+├── docs/
+├── .github/
+│   └── workflows/
+├── compose.yaml
+├── .gitignore
+└── README.md
 
 ## Development Workflow
 
@@ -134,6 +141,11 @@ ChatGPT assisted with:
 - Git feature branch and commit workflow guidance.
 - Jira and Confluence documentation.
 - Docker configuration, Compose orchestration, and container troubleshooting.
+- Google Cloud Run deployment guidance and configuration.
+- Troubleshooting Google Cloud IAM permissions.
+- Resolving Artifact Registry connectivity issues using Google Cloud Build.
+- Generating the frontend Cloud Build YAML configuration.
+- Developing manual API validation commands and reviewing deployment results.
 
 ### GitHub Copilot
 
@@ -206,8 +218,7 @@ verified in the browser. Conflicting default Vite styles
 were identified and corrected.
 
 The Docker and local API configuration was reviewed against
-the application requirements. Automated tests and
-browser-based end-to-end testing remain pending.
+the application requirements. Manual browser-based end-to-end testing was successfully completed in the local Docker and deployed Google Cloud environments. Comprehensive automated testing remains pending.
 
 AI-generated code is subject to human review, security
 considerations, and functional testing before production
@@ -237,7 +248,8 @@ screenshots are documented in Confluence.
 - [Jira Project Board](https://cybershieldalbano.atlassian.net/jira/software/projects/CS/boards/1/backlog)
 - [Confluence Documentation](https://cybershieldalbano.atlassian.net/wiki/spaces/CS/pages/753673/CyberShield+Project+Overview)
 - [MVP Development Log and Evidence](https://cybershieldalbano.atlassian.net/wiki/spaces/CS/pages/2326530/MVP+Development+Log+and+Evidence)
-- Google Cloud Deployment: Pending
+- [Live CyberShield Application](https://cybershield-frontend-673868771437.us-central1.run.app)
+- [Google Cloud Backend Health Endpoint](https://cybershield-backend-673868771437.us-central1.run.app/api/health)
 
 ## Setup and Installation
 
@@ -398,9 +410,71 @@ Firestore integration and persistent storage remain pending.
 
 ### Cloud Deployment
 
-Google Cloud Run deployment remains pending. No cloud
-deployment has been completed; deployment instructions and
-the application URL will be added after a deployment attempt.
+
+### Cloud Deployment
+
+On December 12, 2026, CyberShield was successfully deployed to Google Cloud Run.
+
+| Configuration | Value |
+|---|---|
+| Google Cloud Project | cybershield-albano |
+| Region | us-central1 |
+| Container Registry | Google Artifact Registry |
+| Build Service | Google Cloud Build |
+| Backend Service | cybershield-backend |
+| Frontend Service | cybershield-frontend |
+| Container Port | 8080 |
+| Minimum Instances | 0 |
+| Maximum Instances | 1 |
+
+#### Live Application URLs
+
+- [CyberShield Live Application](https://cybershield-frontend-673868771437.us-central1.run.app)
+- [Backend Health Endpoint](https://cybershield-backend-673868771437.us-central1.run.app/api/health)
+
+#### Deployment Process
+
+- Created a dedicated Google Cloud project.
+- Enabled Cloud Run, Cloud Build, and Artifact Registry APIs.
+- Cloned the GitHub repository into Google Cloud Shell.
+- Built and deployed the backend container.
+- Verified the backend health endpoint.
+- Configured the frontend with the deployed backend URL.
+- Built and uploaded the frontend container using Google Cloud Build.
+- Successfully deployed the frontend to Cloud Run.
+- Verified frontend and backend communication.
+
+The frontend build configuration is preserved in `frontend/cloudbuild.yaml`.
+
+#### Deployment Challenges and Solutions
+
+During the initial backend deployment, Google Cloud returned an HTTP 403 permissions error. I resolved this issue by assigning the Cloud Run Builder role to the build service account.
+
+Furthermore, attempts to push the frontend Docker image directly from Google Cloud Shell encountered network connectivity errors. With assistance from ChatGPT, I resolved this issue by using Google Cloud Build to build and upload the container image to Artifact Registry.
+
+Both services were subsequently deployed successfully.
+
+#### Manual Cloud Testing
+
+| Test | Result |
+|---|---|
+| Backend health endpoint | Passed - HTTP 200 |
+| Frontend and backend connectivity | Passed |
+| Incident reporting | Passed |
+| Severity classification | Passed |
+| Incident retrieval | Passed |
+| Investigation status updates | Passed |
+| Frontend required-field validation | Passed |
+| Backend empty-request validation | Passed - HTTP 400 |
+| Dashboard statistics updates | Passed |
+
+#### Current MVP Limitations
+
+Incident records are temporarily stored in backend process memory and may be lost when the Cloud Run instance restarts or scales to zero.
+
+Firestore persistent storage, authentication, authorization, comprehensive automated testing, and CI/CD automation are deferred to Sprint 2.
+
+The current application is intended for educational demonstration using simulated incident data and is not suitable for processing confidential cybersecurity information.
 
 
 ## Future Enhancements
