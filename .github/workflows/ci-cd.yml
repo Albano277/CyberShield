@@ -1,4 +1,4 @@
-# AI-assisted CI/CD configuration for CyberShield.
+﻿# AI-assisted CI/CD configuration for CyberShield.
 name: CyberShield CI/CD Pipeline
 
 on:
@@ -19,10 +19,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configure Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -69,7 +69,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Build Docker images
         run: docker compose build
