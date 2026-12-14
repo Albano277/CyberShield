@@ -10,13 +10,27 @@ This project is being developed from scratch as part of CMP2600 - Modern Technol
 
 ## Project Status
 
-CyberShield has reached its Sprint 1 MVP milestone.
+CyberShield has successfully completed its Sprint 1 MVP
+milestone and is currently undergoing Sprint 2 development.
 
-As of December 12, 2026, the Node.js and Express backend, React frontend dashboard, incident management API, Docker containerization, and Google Cloud Run deployment have been successfully implemented.
+As of December 14, 2026, the Node.js and Express backend,
+React frontend dashboard, incident management API, Docker
+containerization, and Google Cloud Run deployment have
+been successfully implemented.
 
-Manual testing in both local Docker containers and Google Cloud confirmed incident reporting, severity classification, incident retrieval, investigation status tracking, and input validation.
+During Sprint 2, automated backend testing was implemented
+using Jest and Supertest, while automated frontend testing
+was implemented using Vitest and React Testing Library.
 
-Incident data is temporarily stored in process memory. Permanent Google Cloud Firestore integration, automated testing, authorization controls, and complete CI/CD automation are deferred to Sprint 2.
+All 16 automated tests passed locally, including eight
+backend tests and eight frontend tests. The frontend
+production build and Docker compatibility checks were
+also successful.
+
+Incident data is currently stored in process memory.
+Firestore persistent storage, Firestore Emulator
+integration, authentication, authorization, and GitHub
+Actions CI/CD automation remain pending.
 
 ## Planned Features
 
@@ -53,8 +67,55 @@ Incident data is temporarily stored in process memory. Permanent Google Cloud Fi
 | Project Documentation | Confluence |
 | AI Development Tools | GitHub Copilot and ChatGPT |
 
+### Automated Testing
+
+- Jest — Backend automated testing.
+- Supertest — Express API endpoint and integration testing.
+- Vitest — Frontend automated testing.
+- React Testing Library — React component and user interaction testing.
+- Testing Library User Event — Simulated user interactions.
+- jest-dom — DOM assertions and interface validation.
+- jsdom — Simulated browser environment for frontend testing.
+### Automated Testing Procedures
+
+CyberShield uses automated backend and frontend tests to verify core functionality and identify regressions.
+
+#### Backend Testing
+
+```bash
+cd backend
+npm ci
+npm test
+```
+
+Jest and Supertest verify API health, incident reporting, severity classification, input validation, incident retrieval, investigation status updates, and error handling.
+
+#### Frontend Testing
+
+```bash
+cd frontend
+npm ci
+npm test
+```
+
+Vitest and React Testing Library verify dashboard rendering, incident submission, required fields, incident retrieval, status updates, dashboard statistics, and connection errors.
+
+#### Automated Testing Results — December 14, 2026
+
+| Test Suite | Passed | Failed |
+|---|---:|---:|
+| Backend | 8 | 0 |
+| Frontend | 8 | 0 |
+| Total | 16 | 0 |
+
+All 16 automated tests passed locally. The frontend production build and Docker regression checks were also successful.
+
+Frontend tests use mocked API responses to avoid modifying production incident data. Firestore Emulator integration and GitHub Actions automation remain pending.
+
 ## Development Roadmap
+
 ### Sprint 1 — MVP Development
+December 7–13, 2026
 
 - [x] Implement core incident reporting and severity classification.
 - [x] Implement basic incident retrieval and display.
@@ -65,25 +126,25 @@ Incident data is temporarily stored in process memory. Permanent Google Cloud Fi
 - [ ] Configure automated testing — deferred to Sprint 2.
 - [ ] Integrate Firestore persistent storage and Firestore Emulator — deferred to Sprint 2.
 
-### Sprint 1 - MVP Development
-December 7-13, 2026
+### Sprint 2 — Production Ready
+December 14–16, 2026
 
-- Implement incident reporting and severity classification.
-- Implement viewing saved incidents.
-- Implement investigation status tracking.
-- Configure the automated testing environment.
-- [x] Configure Docker and Docker Compose.
-- Attempt initial Google Cloud Run deployment.
+- [x] Plan and activate Sprint 2 in Jira.
+- [x] Verify existing Google Cloud Run deployment.
+- [x] Configure Jest and Supertest for backend testing.
+- [x] Configure Vitest and React Testing Library for frontend testing.
+- [x] Successfully execute eight backend automated tests.
+- [x] Successfully execute eight frontend automated tests.
+- [x] Verify frontend production build.
+- [x] Verify Docker build and application connectivity.
+- [ ] Integrate Firestore persistent storage and Firestore Emulator.
+- [ ] Configure GitHub Actions automated testing.
+- [ ] Implement automated deployment to Google Cloud Run.
+- [ ] Configure secure cloud authentication.
+- [ ] Implement deployment failure handling and rollback.
+- [ ] Configure cloud monitoring and logging.
+- [ ] Complete Sprint 2 review and retrospective.### Sprint 2 - Production Ready
 
-### Sprint 2 - Production Ready
-December 14-16, 2026
-
-- Configure GitHub Actions CI/CD pipeline.
-- Automate frontend and backend testing.
-- Automate deployment to Google Cloud Run.
-- Configure deployment failure handling and rollback.
-- Verify cloud monitoring and logging.
-- Complete sprint review and retrospective.
 
 ### Sprint 3 - Feature Implementation
 December 17-20, 2026
@@ -146,6 +207,44 @@ ChatGPT assisted with:
 - Resolving Artifact Registry connectivity issues using Google Cloud Build.
 - Generating the frontend Cloud Build YAML configuration.
 - Developing manual API validation commands and reviewing deployment results.
+
+### Sprint 2 — AI-Assisted Automated Testing
+December 14, 2026
+
+#### AI Tool Used: ChatGPT
+
+ChatGPT assisted with the development of automated backend and frontend tests, testing framework configuration, dependency security analysis, and Docker regression verification.
+
+#### AI-Assisted Development Tasks
+
+- Generate Jest and Supertest tests for existing Express API endpoints.
+- Modify the Express server to support automated testing.
+- Generate Vitest and React Testing Library tests for the React dashboard.
+- Configure mocked API responses to isolate frontend tests from production data.
+- Analyze npm dependency vulnerabilities without introducing breaking changes.
+
+#### AI-Generated Code Example
+
+File: `backend/server.js`
+
+```javascript
+// AI-assisted modification to support automated API testing.
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`CyberShield backend running on port ${PORT}`);
+    });
+}
+
+module.exports = app;
+```
+
+This modification allows Supertest to import the Express application without automatically starting the production server.
+
+#### Human Verification and AI Impact
+
+All AI-generated testing code was reviewed and executed locally. Eight backend tests and eight frontend tests passed successfully. Furthermore, the frontend production build and Docker regression checks confirmed that the testing implementation did not prevent the application from building or establishing backend connectivity.
+
+AI assistance accelerated test development while maintaining human oversight, security awareness, and responsibility for implementation decisions.
 
 ### GitHub Copilot
 
@@ -242,6 +341,37 @@ screenshots are documented in Confluence.
 - Secure management of credentials and environment variables.
 - No hardcoded credentials or sensitive information in the repository.
 - Synthetic cybersecurity incident data for development and testing.
+
+### Dependency Security Audit — December 14, 2026
+
+Following the installation of automated testing frameworks,
+npm security audits were performed on both the frontend
+and backend dependencies.
+
+| Audit | Result |
+|---|---|
+| Backend production dependencies | 0 vulnerabilities |
+| Backend development dependencies | 18 moderate vulnerabilities |
+| Frontend dependencies | 0 vulnerabilities |
+
+The backend vulnerabilities were identified in development
+dependencies associated with the testing framework.
+
+The following command verified that no known vulnerabilities
+were reported in the backend production dependencies:
+
+    npm audit --omit=dev
+
+Forced dependency updates were avoided because npm indicated
+that they could introduce breaking changes.
+
+The backend production Docker image excludes development
+dependencies using:
+
+    npm ci --omit=dev
+
+The remaining development dependency vulnerabilities will
+require further review and remediation.
 
 ## Project Resources
 
@@ -468,14 +598,17 @@ Both services were subsequently deployed successfully.
 | Backend empty-request validation | Passed - HTTP 400 |
 | Dashboard statistics updates | Passed |
 
-#### Current MVP Limitations
+## Current MVP Limitations
 
-Incident records are temporarily stored in backend process memory and may be lost when the Cloud Run instance restarts or scales to zero.
-
-Firestore persistent storage, authentication, authorization, comprehensive automated testing, and CI/CD automation are deferred to Sprint 2.
-
-The current application is intended for educational demonstration using simulated incident data and is not suitable for processing confidential cybersecurity information.
-
+- Incident data is stored temporarily in memory and is lost when the backend restarts.
+- Google Cloud Firestore persistent storage is not yet integrated.
+- Firestore Emulator integration remains pending.
+- User authentication and role-based authorization are not yet implemented.
+- Automated backend and frontend testing is implemented, with all 16 tests passing locally.
+- GitHub Actions CI/CD automation and automated cloud deployment remain pending.
+- Automated deployment failure handling and rollback remain pending.
+- Advanced incident filtering, investigation findings, and additional reporting features are planned for future development.
+- Backend development dependencies have 18 moderate vulnerabilities requiring further review.
 
 ## Future Enhancements
 
