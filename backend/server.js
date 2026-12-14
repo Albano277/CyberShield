@@ -85,7 +85,14 @@ app.patch('/api/incidents/:id', (req, res) => {
     incident.status = status;
     res.status(200).json(incident);
 });
-// Start the server
-app.listen(PORT, () => {
-    console.log(`CyberShield backend running on port ${PORT}`);
-});
+
+// AI-assisted modification to support automated API testing.
+// Start the server only when this file is executed directly.
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`CyberShield backend running on port ${PORT}`);
+    });
+}
+
+// Export the Express application for Jest and Supertest.
+module.exports = app;
