@@ -1,0 +1,138 @@
+﻿# AI-assisted CI/CD configuration for CyberShield.
+name: CyberShield CI/CD Pipeline
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend Automated Tests
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Execute backend tests
+        run: npm test
+
+  frontend-tests:
+    name: Frontend Automated Tests
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Execute frontend tests
+        run: npm test
+
+      - name: Build frontend application
+        run: npm run build
+
+  docker-build:
+    name: Verify Docker Builds
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Build Docker images
+        run: docker compose build
+
+  deploy:
+    name: Deploy to Google Cloud Run
+    runs-on: ubuntu-latest
+    needs: [docker-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      PROJECT_ID: cybershield-albano
+      REGION: us-central1
+      REGISTRY: us-central1-docker.pkg.dev/cybershield-albano/cloud-run-source-deploy
+      BACKEND_URL: https://cybershield-backend-673868771437.us-central1.run.app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/673868771437/locations/global/workloadIdentityPools/cybershield-github/providers/github-actions
+          service_account: cybershield-deploy@cybershield-albano.iam.gserviceaccount.com
+
+      - name: Configure Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Configure Docker authentication
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: Build and push backend image
+        run: |
+          docker build -t "$REGISTRY/cybershield-backend:$GITHUB_SHA" ./backend
+          docker push "$REGISTRY/cybershield-backend:$GITHUB_SHA"
+
+      - name: Build and push frontend image
+        run: |
+          docker build --build-arg VITE_API_URL="$BACKEND_URL" -t "$REGISTRY/cybershield-frontend:$GITHUB_SHA" ./frontend
+          docker push "$REGISTRY/cybershield-frontend:$GITHUB_SHA"
+
+      - name: Deploy backend to Cloud Run
+        run: |
+          gcloud run deploy cybershield-backend \
+            --image "$REGISTRY/cybershield-backend:$GITHUB_SHA" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --quiet
+
+      - name: Deploy frontend to Cloud Run
+        run: |
+          gcloud run deploy cybershield-frontend \
+            --image "$REGISTRY/cybershield-frontend:$GITHUB_SHA" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --quiet
+
+      - name: Verify deployed application
+        run: |
+          curl --fail --retry 5 --retry-delay 5 "$BACKEND_URL/api/health"
+          curl --fail --retry 5 --retry-delay 5 "https://cybershield-frontend-673868771437.us-central1.run.app/"
