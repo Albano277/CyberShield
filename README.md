@@ -10,27 +10,19 @@ This project is being developed from scratch as part of CMP2600 - Modern Technol
 
 ## Project Status
 
-CyberShield has successfully completed its Sprint 1 MVP
-milestone and is currently undergoing Sprint 2 development.
+CyberShield has successfully completed its Sprint 1 MVP milestone and is currently undergoing Sprint 2 development.
 
-As of December 14, 2026, the Node.js and Express backend,
-React frontend dashboard, incident management API, Docker
-containerization, and Google Cloud Run deployment have
-been successfully implemented.
+As of December 14, 2026, the Node.js and Express backend, React frontend dashboard, incident management API, Docker containerization, and Google Cloud Run deployment have been successfully implemented.
 
-During Sprint 2, automated backend testing was implemented
-using Jest and Supertest, while automated frontend testing
-was implemented using Vitest and React Testing Library.
+During Sprint 2, automated backend testing was implemented using Jest and Supertest, while automated frontend testing was implemented using Vitest and React Testing Library. All 16 automated tests passed locally.
 
-All 16 automated tests passed locally, including eight
-backend tests and eight frontend tests. The frontend
-production build and Docker compatibility checks were
-also successful.
+A GitHub Actions CI/CD pipeline has been successfully implemented, incorporating automated testing, Docker build verification, and automated deployment to Google Cloud Run.
 
-Incident data is currently stored in process memory.
-Firestore persistent storage, Firestore Emulator
-integration, authentication, authorization, and GitHub
-Actions CI/CD automation remain pending.
+Secure, keyless cloud authentication was configured using Google Cloud Workload Identity Federation and a dedicated deployment service account. Automated deployment is restricted to the main branch following successful testing and build verification.
+
+The complete CI/CD pipeline successfully executed in 1 minute and 36 seconds. Post-deployment verification confirmed frontend and backend connectivity, incident reporting, investigation status updates, and dashboard functionality.
+
+Firestore persistent storage, Firestore Emulator integration, user authentication, role-based authorization, and deployment rollback verification remain pending.
 
 ## Planned Features
 
@@ -108,9 +100,14 @@ Vitest and React Testing Library verify dashboard rendering, incident submission
 | Frontend | 8 | 0 |
 | Total | 16 | 0 |
 
-All 16 automated tests passed locally. The frontend production build and Docker regression checks were also successful.
+All 16 automated tests passed locally and through GitHub Actions. The frontend production build and Docker build verification were also successful.
 
-Frontend tests use mocked API responses to avoid modifying production incident data. Firestore Emulator integration and GitHub Actions automation remain pending.
+Frontend tests use mocked API responses to avoid modifying production incident data. Automated testing is triggered by pushes and pull requests through GitHub Actions.
+
+Cloud deployment occurs only after successful automated testing and Docker build verification on the main branch.
+
+Firestore Emulator integration remains pending.
+
 
 ## Development Roadmap
 
@@ -137,13 +134,15 @@ December 14–16, 2026
 - [x] Successfully execute eight frontend automated tests.
 - [x] Verify frontend production build.
 - [x] Verify Docker build and application connectivity.
+- [x] Configure GitHub Actions automated testing.
+- [x] Configure secure cloud authentication using Workload Identity Federation.
+- [x] Implement automated deployment to Google Cloud Run.
+- [x] Successfully verify the complete CI/CD pipeline.
+- [x] Perform post-deployment application testing.
 - [ ] Integrate Firestore persistent storage and Firestore Emulator.
-- [ ] Configure GitHub Actions automated testing.
-- [ ] Implement automated deployment to Google Cloud Run.
-- [ ] Configure secure cloud authentication.
 - [ ] Implement deployment failure handling and rollback.
 - [ ] Configure cloud monitoring and logging.
-- [ ] Complete Sprint 2 review and retrospective.### Sprint 2 - Production Ready
+- [ ] Complete Sprint 2 review and retrospective.
 
 
 ### Sprint 3 - Feature Implementation
@@ -245,6 +244,50 @@ This modification allows Supertest to import the Express application without aut
 All AI-generated testing code was reviewed and executed locally. Eight backend tests and eight frontend tests passed successfully. Furthermore, the frontend production build and Docker regression checks confirmed that the testing implementation did not prevent the application from building or establishing backend connectivity.
 
 AI assistance accelerated test development while maintaining human oversight, security awareness, and responsibility for implementation decisions.
+
+### Sprint 2 — AI-Assisted CI/CD Implementation
+December 14, 2026
+
+#### AI Tool Used: ChatGPT
+
+ChatGPT assisted with configuring the GitHub Actions CI/CD workflow, integrating automated testing and Docker build verification, and implementing secure automated deployment to Google Cloud Run.
+
+#### AI-Assisted Development Tasks
+
+- Generate the GitHub Actions workflow configuration.
+- Configure job dependencies to prevent deployment when testing or Docker builds fail.
+- Resolve Node.js runtime deprecation warnings by updating GitHub Actions versions.
+- Configure Workload Identity Federation for keyless cloud authentication.
+- Configure deployment service account permissions.
+- Troubleshoot YAML indentation and whitespace errors.
+- Implement post-deployment health checks.
+
+#### AI-Assisted Code Example
+
+File: `.github/workflows/ci-cd.yml`
+
+```yaml
+  deploy:
+    name: Deploy to Google Cloud Run
+    runs-on: ubuntu-latest
+    needs: [docker-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      id-token: write
+```
+
+This configuration restricts automated deployment to pushes to the main branch following successful automated testing and Docker build verification.
+
+#### Human Verification and AI Impact
+
+I reviewed the AI-assisted configuration, corrected YAML formatting errors, verified Google Cloud IAM permissions, and monitored GitHub Actions execution.
+
+The complete CI/CD pipeline successfully executed in 1 minute and 36 seconds following the merge of pull request #9. Furthermore, manual post-deployment testing confirmed successful incident reporting, investigation status updates, and frontend and backend connectivity.
+
+AI assistance accelerated implementation and troubleshooting while maintaining human oversight and security considerations. Deployment rollback verification remains pending.
+
 
 ### GitHub Copilot
 
@@ -598,17 +641,61 @@ Both services were subsequently deployed successfully.
 | Backend empty-request validation | Passed - HTTP 400 |
 | Dashboard statistics updates | Passed |
 
+### Automated CI/CD and Cloud Deployment
+December 14, 2026
+
+CyberShield successfully implemented a complete GitHub Actions CI/CD pipeline that automates testing, Docker image builds, and deployment to Google Cloud Run.
+
+#### Pipeline Workflow
+
+1. Execute backend automated tests using Jest and Supertest.
+2. Execute frontend automated tests using Vitest and React Testing Library.
+3. Verify Docker builds for both application services.
+4. Authenticate to Google Cloud using Workload Identity Federation.
+5. Build and push commit-specific Docker images to Artifact Registry.
+6. Deploy backend and frontend containers to Google Cloud Run.
+7. Perform post-deployment health checks.
+
+#### Deployment Security
+
+- Keyless authentication using Workload Identity Federation and OpenID Connect (OIDC).
+- Dedicated deployment service account.
+- IAM permissions assigned following least-privilege principles.
+- Automated deployment restricted to the main branch.
+- No permanent service account keys stored in GitHub.
+- Deployment occurs only after successful testing and Docker build verification.
+
+#### CI/CD Verification Results
+
+| Pipeline Job | Result | Duration |
+|---|---|---|
+| Backend Automated Tests | Passed | 11 seconds |
+| Frontend Automated Tests | Passed | 11 seconds |
+| Docker Build Verification | Passed | 14 seconds |
+| Google Cloud Run Deployment | Passed | 59 seconds |
+| Complete Pipeline | Success | 1 minute 36 seconds |
+
+#### Development Evidence
+
+- Pull request: [#9 — Secure CI/CD Pipeline](https://github.com/Albano277/CyberShield/pull/9)
+- Merge commit: `9031956`
+- Workflow configuration: `.github/workflows/ci-cd.yml`
+- [GitHub Actions Execution History](https://github.com/Albano277/CyberShield/actions)
+
+Post-deployment verification confirmed successful frontend and backend connectivity, incident reporting, investigation status updates, and dashboard statistics.
+
+Commit-specific Docker image tags support deployment traceability and future rollback procedures. Deployment failure handling and rollback verification remain pending.
+
 ## Current MVP Limitations
 
 - Incident data is stored temporarily in memory and is lost when the backend restarts.
 - Google Cloud Firestore persistent storage is not yet integrated.
 - Firestore Emulator integration remains pending.
 - User authentication and role-based authorization are not yet implemented.
-- Automated backend and frontend testing is implemented, with all 16 tests passing locally.
-- GitHub Actions CI/CD automation and automated cloud deployment remain pending.
-- Automated deployment failure handling and rollback remain pending.
+- Deployment failure handling and rollback verification remain pending.
+- Cloud monitoring and logging configuration remain pending.
 - Advanced incident filtering, investigation findings, and additional reporting features are planned for future development.
-- Backend development dependencies have 18 moderate vulnerabilities requiring further review.
+- Backend development dependencies have 18 moderate vulnerabilities requiring further review and remediation.
 
 ## Future Enhancements
 
