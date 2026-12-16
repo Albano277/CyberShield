@@ -22,7 +22,7 @@ Secure, keyless cloud authentication was configured using Google Cloud Workload 
 
 The complete CI/CD pipeline successfully executed in 1 minute and 36 seconds. Post-deployment verification confirmed frontend and backend connectivity, incident reporting, investigation status updates, and dashboard functionality.
 
-Firestore persistent storage, Firestore Emulator integration, user authentication, role-based authorization, and deployment rollback verification remain pending.
+On December 15, 2026, Google Cloud Firestore replaced in-memory incident storage. Incident creation, retrieval, and status updates were verified against the production database. The original incident retained its ID, timestamp, severity, and investigation status after a new Cloud Run backend revision received 100% of traffic. The Firestore Emulator was integrated into automated testing and CI/CD. Pull requests #11 and #12 completed the integration and resolved a container startup failure. User authentication, role-based authorization, and deployment rollback verification remain pending.
 
 ## Planned Features
 
@@ -49,8 +49,8 @@ Firestore persistent storage, Firestore Emulator integration, user authenticatio
 |---|---|
 | Frontend | React and Vite |
 | Backend | Node.js and Express |
-| Database | Google Cloud Firestore (planned; not integrated) |
-| Local Database Testing | Firestore Emulator (planned) |
+| Database | Google Cloud Firestore (persistent incident storage) |
+| Local Database Testing | Firebase Firestore Emulator (isolated database testing) |
 | Containerization | Docker and Docker Compose (local configuration complete) |
 | Cloud Deployment | Google Cloud Run |
 | CI/CD Automation | GitHub Actions |
@@ -74,11 +74,14 @@ CyberShield uses automated backend and frontend tests to verify core functionali
 
 #### Backend Testing
 
-```bash
-cd backend
-npm ci
-npm test
+From the repository root, with Java 21 and Node.js 22 installed:
+
+```powershell
+npm.cmd --prefix backend ci
+npx.cmd --yes firebase-tools@15.40.0 emulators:exec --only firestore --project demo-cybershield "npm --prefix backend test"
 ```
+
+The emulator uses port 8081. GitHub Actions explicitly sets `FIRESTORE_EMULATOR_HOST=127.0.0.1:8081`. The test suite uses an isolated demo project and must never target production data.
 
 Jest and Supertest verify API health, incident reporting, severity classification, input validation, incident retrieval, investigation status updates, and error handling.
 
@@ -106,7 +109,7 @@ Frontend tests use mocked API responses to avoid modifying production incident d
 
 Cloud deployment occurs only after successful automated testing and Docker build verification on the main branch.
 
-Firestore Emulator integration remains pending.
+On December 15, the backend test job successfully ran with the Firestore Emulator. The frontend suite again reported eight passing tests, and Docker build verification and automated deployment succeeded.
 
 
 ## Development Roadmap
@@ -139,7 +142,9 @@ December 14–16, 2026
 - [x] Implement automated deployment to Google Cloud Run.
 - [x] Successfully verify the complete CI/CD pipeline.
 - [x] Perform post-deployment application testing.
-- [ ] Integrate Firestore persistent storage and Firestore Emulator.
+- [x] Integrate Firestore persistent storage and Firestore Emulator.
+- [x] Verify persistent data across backend redeployment.
+- [x] Resolve Docker startup failure following Firestore integration.
 - [ ] Implement deployment failure handling and rollback.
 - [ ] Configure cloud monitoring and logging.
 - [ ] Complete Sprint 2 review and retrospective.
@@ -158,20 +163,28 @@ December 17-20, 2026
 
 ## Planned Repository Structure
 
-  CyberShield/
+```text
+CyberShield/
 ├── frontend/
 │   ├── Dockerfile
 │   ├── .dockerignore
 │   └── cloudbuild.yaml
 ├── backend/
 │   ├── Dockerfile
-│   └── .dockerignore
+│   ├── .dockerignore
+│   ├── server.js
+│   ├── firestore.js
+│   └── tests/
 ├── docs/
 ├── .github/
 │   └── workflows/
+│       └── ci-cd.yml
+├── firebase.json
+├── .firebaserc
 ├── compose.yaml
 ├── .gitignore
 └── README.md
+```
 
 ## Development Workflow
 
@@ -289,6 +302,27 @@ The complete CI/CD pipeline successfully executed in 1 minute and 36 seconds fol
 AI assistance accelerated implementation and troubleshooting while maintaining human oversight and security considerations. Deployment rollback verification remains pending.
 
 
+### Sprint 2 — AI-Assisted Firestore Integration and Troubleshooting
+December 15, 2026
+
+ChatGPT assisted with persistent database integration, isolated emulator testing, runtime IAM configuration, CI/CD changes, and diagnosis of a failed Cloud Run deployment.
+
+The deployment logs revealed `MODULE_NOT_FOUND` for `./firestore`. The Dockerfile copied only `server.js`, so the newly introduced database module was missing from the runtime image.
+
+#### AI-Assisted Code Example
+
+File: `backend/Dockerfile`
+
+```dockerfile
+COPY --chown=node:node server.js firestore.js ./
+```
+
+This correction includes both application modules while preserving the existing non-root runtime configuration.
+
+#### Human Verification and AI Impact
+
+I reviewed the Cloud Run logs, rebuilt the corrected image, verified container startup on port 8080, and confirmed incident retrieval returned HTTP 200 against the emulator. I committed the correction on a hotfix branch and merged pull request #12 after successful checks. The subsequent automated deployment succeeded. I also compared the live incident record with its Firestore document and verified persistence after redeployment. AI assistance helped identify the root cause, but the implementation and verification remained my responsibility.
+
 ### GitHub Copilot
 
 On December 10, 2026, GitHub Copilot was used within
@@ -360,7 +394,7 @@ verified in the browser. Conflicting default Vite styles
 were identified and corrected.
 
 The Docker and local API configuration was reviewed against
-the application requirements. Manual browser-based end-to-end testing was successfully completed in the local Docker and deployed Google Cloud environments. Comprehensive automated testing remains pending.
+the application requirements. Manual browser-based end-to-end testing was successfully completed in the local Docker and deployed Google Cloud environments. Automated testing was subsequently implemented during Sprint 2.
 
 AI-generated code is subject to human review, security
 considerations, and functional testing before production
@@ -384,6 +418,12 @@ screenshots are documented in Confluence.
 - Secure management of credentials and environment variables.
 - No hardcoded credentials or sensitive information in the repository.
 - Synthetic cybersecurity incident data for development and testing.
+
+### Firestore Runtime Security — December 15, 2026
+
+- A dedicated backend runtime service account is configured for Cloud Run, separate from the CI/CD deployment identity.
+- Local and CI database tests use the Firestore Emulator rather than production records.
+- The production API remains publicly accessible; application authentication and role-based authorization are not yet implemented. Use synthetic incident data only.
 
 ### Dependency Security Audit — December 14, 2026
 
@@ -414,7 +454,7 @@ dependencies using:
     npm ci --omit=dev
 
 The remaining development dependency vulnerabilities will
-require further review and remediation.
+require further review and remediation. These audit results predate the Firestore SDK installation and should be rechecked.
 
 ## Project Resources
 
@@ -428,7 +468,8 @@ require further review and remediation.
 
 ### Prerequisites
 
-- Node.js and npm for running the frontend and backend outside Docker.
+- Node.js 22 and npm for running the frontend and backend outside Docker.
+- Java 21 for local Firestore Emulator execution.
 - Docker Engine and Docker Compose v2 (Docker Desktop on Windows or macOS, or Docker Engine with the Compose plugin on Linux).
 - Git
 - Visual Studio Code
@@ -441,13 +482,25 @@ git clone https://github.com/Albano277/CyberShield.git
 cd CyberShield
 ```
 
+### Local Firestore Emulator Setup
+
+From the repository root, start the isolated emulator in a separate terminal:
+
+```powershell
+npx.cmd --yes firebase-tools@15.40.0 emulators:start --only firestore --project demo-cybershield
+```
+
+Keep the emulator running. Use the demo project for local development, not the production database.
+
 ### Backend Setup
 
-From the project root, open a terminal and run:
+From the project root, open another terminal and run:
 
 ```powershell
 cd backend
-npm.cmd install
+npm.cmd ci
+$env:FIRESTORE_EMULATOR_HOST = "127.0.0.1:8081"
+$env:GOOGLE_CLOUD_PROJECT = "demo-cybershield"
 npm.cmd start
 ```
 
@@ -497,9 +550,7 @@ http://localhost:5173/
 
 ### Automated Testing
 
-Automated testing is not yet configured. The manual
-verification below is not a substitute for an automated
-test suite.
+Automated backend and frontend testing is configured. Follow the Automated Testing Procedures above. Manual verification complements the automated suite.
 
 ### Docker Containerization
 
@@ -523,7 +574,7 @@ Docker containerization is configured for local development:
 #### Start the Docker Services
 
 Run these commands from the repository root after confirming
-the Docker Engine is running:
+the Docker Engine is running. The original Compose configuration predates Firestore integration; configure the backend container to reach an isolated emulator before testing incident endpoints. On Docker Desktop, the emulator must be reachable at `host.docker.internal:8081`. Do not connect local test containers to production. Full Compose database connectivity has not yet been reverified after the Firestore migration:
 
 ```sh
 docker compose up --build -d
@@ -577,12 +628,7 @@ Stop and remove the containers and network with:
 docker compose down
 ```
 
-Incident records are currently held in backend process memory
-and are lost when that process or container restarts. Permanent
-Firestore integration and persistent storage remain pending.
-
-### Cloud Deployment
-
+Production incident records are now stored in Firestore independently of the backend container. Persistence across Cloud Run revisions was verified on December 15.
 
 ### Cloud Deployment
 
@@ -686,11 +732,39 @@ Post-deployment verification confirmed successful frontend and backend connectiv
 
 Commit-specific Docker image tags support deployment traceability and future rollback procedures. Deployment failure handling and rollback verification remain pending.
 
+### Persistent Firestore Integration — December 15, 2026
+
+The Express backend now uses Google Cloud Firestore to store incident records in the `incidents` collection. Records include an ID, title, description, severity, status, and creation timestamp. The Firestore Emulator provides isolated database testing locally and in GitHub Actions.
+
+#### Deployment Troubleshooting
+
+The initial deployment following pull request #11 failed because the Docker image did not contain `firestore.js`. Google Cloud Logs Explorer identified the missing module. Pull request #12 corrected the Dockerfile, and local container startup and incident retrieval were verified before merging.
+
+#### Production Verification
+
+| Verification | Result |
+|---|---|
+| Backend automated test job with emulator | Passed |
+| Frontend automated tests | 8 passed |
+| Docker build verification | Passed |
+| Cloud Run deployment | Passed |
+| Workflow #16, attempt #2 | Success — 1 minute 54 seconds |
+| Incident creation and retrieval | Passed |
+| Firestore document and dashboard status match | Passed |
+| Persistence across backend redeployment | Passed |
+| Latest backend revision | `cybershield-backend-00007-4zd` — 100% traffic |
+
+#### Development Evidence
+
+- [Pull request #11 — Firestore integration](https://github.com/Albano277/CyberShield/pull/11)
+- [Pull request #12 — Docker startup hotfix](https://github.com/Albano277/CyberShield/pull/12)
+- [Successful CI/CD workflow #16](https://github.com/Albano277/CyberShield/actions/runs/49714539496)
+- Jira: CS-8 and CS-45.
+
 ## Current MVP Limitations
 
-- Incident data is stored temporarily in memory and is lost when the backend restarts.
-- Google Cloud Firestore persistent storage is not yet integrated.
-- Firestore Emulator integration remains pending.
+- A separate incident type field is not yet implemented.
+- Full local Docker Compose database connectivity requires re-verification after the Firestore migration.
 - User authentication and role-based authorization are not yet implemented.
 - Deployment failure handling and rollback verification remain pending.
 - Cloud monitoring and logging configuration remain pending.
