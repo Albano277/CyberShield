@@ -88,6 +88,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [docker-build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: cybershield-production
+      cancel-in-progress: false
 
     permissions:
       contents: read
@@ -125,6 +128,27 @@ jobs:
           docker build --build-arg VITE_API_URL="$BACKEND_URL" -t "$REGISTRY/cybershield-frontend:$GITHUB_SHA" ./frontend
           docker push "$REGISTRY/cybershield-frontend:$GITHUB_SHA"
 
+# AI-assisted rollback preparation for Jira CS-50.
+      - name: Capture previous working revisions
+        id: previous-revisions
+        run: |
+          set -euo pipefail
+
+          BACKEND_REVISION=$(gcloud run services describe cybershield-backend \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --format=json | jq -er '.status.traffic[] | select(.percent == 100) | .revisionName | select(length > 0)')
+
+          FRONTEND_REVISION=$(gcloud run services describe cybershield-frontend \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --format=json | jq -er '.status.traffic[] | select(.percent == 100) | .revisionName | select(length > 0)')
+
+          echo "backend=$BACKEND_REVISION" >> "$GITHUB_OUTPUT"
+          echo "frontend=$FRONTEND_REVISION" >> "$GITHUB_OUTPUT"
+
+          echo "Previous backend revision: $BACKEND_REVISION"
+          echo "Previous frontend revision: $FRONTEND_REVISION"
       - name: Deploy backend to Cloud Run
         run: |
           gcloud run deploy cybershield-backend \
@@ -146,3 +170,36 @@ jobs:
         run: |
           curl --fail --retry 5 --retry-delay 5 "$BACKEND_URL/api/health"
           curl --fail --retry 5 --retry-delay 5 "https://cybershield-frontend-673868771437.us-central1.run.app/"
+      # AI-assisted automatic rollback for Jira CS-50.
+      - name: Roll back failed deployment
+        if: ${{ failure() && steps.previous-revisions.outcome == 'success' }}
+        env:
+          PREVIOUS_BACKEND: ${{ steps.previous-revisions.outputs.backend }}
+          PREVIOUS_FRONTEND: ${{ steps.previous-revisions.outputs.frontend }}
+        run: |
+          set -uo pipefail
+          ROLLBACK_FAILED=0
+
+          echo "Deployment failed. Restoring previous revisions."
+
+          gcloud run services update-traffic cybershield-backend \
+            --to-revisions "$PREVIOUS_BACKEND=100" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --quiet || ROLLBACK_FAILED=1
+
+          gcloud run services update-traffic cybershield-frontend \
+            --to-revisions "$PREVIOUS_FRONTEND=100" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --quiet || ROLLBACK_FAILED=1
+
+          curl --fail --retry 5 --retry-delay 5 "$BACKEND_URL/api/health" || ROLLBACK_FAILED=1
+          curl --fail --retry 5 --retry-delay 5 "https://cybershield-frontend-673868771437.us-central1.run.app/" || ROLLBACK_FAILED=1
+
+          if [ "$ROLLBACK_FAILED" -ne 0 ]; then
+            echo "::error::Rollback requires manual investigation."
+            exit 1
+          fi
+
+          echo "Previous revisions restored and health checks passed."
