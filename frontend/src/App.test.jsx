@@ -249,3 +249,9 @@ describe('CyberShield Frontend', () => {
     ).toBeInTheDocument()
   })
 })
+
+// Temporary CI/CD failure simulation for Jira CS-50.
+// Remove before merging into main.
+test('Simulated failure verifies CI/CD deployment protection', () => {
+  expect(true).toBe(false)
+})
