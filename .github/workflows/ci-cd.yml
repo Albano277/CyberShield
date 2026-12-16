@@ -28,12 +28,21 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
+      - name: Configure Java for Firestore Emulator
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
       - name: Install backend dependencies
         run: npm ci
 
-      - name: Execute backend tests
-        run: npm test
-
+      - name: Execute backend tests with Firestore Emulator
+        working-directory: .
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8081
+        run: |
+          npx --yes firebase-tools@15.40.0 emulators:exec --only firestore --project demo-cybershield "npm --prefix backend test"
   frontend-tests:
     name: Frontend Automated Tests
     runs-on: ubuntu-latest
@@ -122,6 +131,7 @@ jobs:
             --image "$REGISTRY/cybershield-backend:$GITHUB_SHA" \
             --region "$REGION" \
             --project "$PROJECT_ID" \
+            --service-account "cybershield-backend-runtime@cybershield-albano.iam.gserviceaccount.com" \
             --quiet
 
       - name: Deploy frontend to Cloud Run
