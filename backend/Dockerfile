@@ -14,8 +14,8 @@ COPY --chown=node:node package.json package-lock.json ./
 USER node
 RUN npm ci --omit=dev
 
-# Copy the backend entry point without including local dependencies or other host files.
-COPY --chown=node:node server.js ./server.js
+# Copy the backend application and Firestore configuration.
+COPY --chown=node:node server.js firestore.js ./
 
 # Document the port the Express server listens on by default.
 EXPOSE 8080
