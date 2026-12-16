@@ -323,6 +323,50 @@ This correction includes both application modules while preserving the existing 
 
 I reviewed the Cloud Run logs, rebuilt the corrected image, verified container startup on port 8080, and confirmed incident retrieval returned HTTP 200 against the emulator. I committed the correction on a hotfix branch and merged pull request #12 after successful checks. The subsequent automated deployment succeeded. I also compared the live incident record with its Firestore document and verified persistence after redeployment. AI assistance helped identify the root cause, but the implementation and verification remained my responsibility.
 
+#### AI-Assisted Safe Deployment and Rollback — December 16, 2026
+
+ChatGPT assisted with implementing deployment failure handling, concurrency protection, previous Cloud Run revision capture, and automatic rollback logic for Jira CS-50, CS-55, and CS-56.
+
+##### AI Prompt Summary
+
+The development request focused on configuring GitHub Actions to prevent unsuccessful deployments from disrupting CyberShield, retain previous working Cloud Run revisions, and establish a recovery procedure.
+
+##### Example of AI-Assisted Code
+
+The following configuration was implemented in `.github/workflows/ci-cd.yml`:
+
+```yaml
+concurrency:
+  group: cybershield-production
+  cancel-in-progress: false
+```
+
+This configuration prevents overlapping production deployment jobs and avoids cancelling an active deployment when another deployment is requested.
+
+The automatic rollback step uses the following condition:
+
+```yaml
+if: ${{ failure() && steps.previous-revisions.outcome == 'success' }}
+```
+
+This condition allows the rollback step to execute following a failure when the previous working revisions have been successfully captured.
+
+##### Troubleshooting and Human Verification
+
+During implementation, I encountered duplicate YAML steps and trailing whitespace. ChatGPT assisted with identifying and correcting these issues. I reviewed the changes using Git diff and verified formatting using Git diff --check before committing.
+
+I intentionally simulated a frontend test failure, verified that subsequent Docker builds were skipped, removed the temporary failing test, and confirmed that automated testing passed again.
+
+I also performed a controlled manual Cloud Run rollback, restored production traffic, and verified that existing Firestore incident records remained accessible.
+
+##### Impact of AI Assistance
+
+AI assistance helped me understand deployment safeguards, rollback procedures, and production recovery strategies while reducing troubleshooting time. I remained responsible for reviewing the configuration, executing commands, validating results, and approving changes.
+
+Pull Request #14 was successfully merged, and GitHub Actions workflow #24 completed in 2 minutes and 32 seconds.
+
+Automatic rollback execution during a production deployment failure remains untested. Manual rollback and production restoration were successfully verified.
+
 ### GitHub Copilot
 
 On December 10, 2026, GitHub Copilot was used within
@@ -730,7 +774,7 @@ CyberShield successfully implemented a complete GitHub Actions CI/CD pipeline th
 
 Post-deployment verification confirmed successful frontend and backend connectivity, incident reporting, investigation status updates, and dashboard statistics.
 
-Commit-specific Docker image tags support deployment traceability and future rollback procedures. Deployment failure handling and rollback verification remain pending.
+Commit-specific Docker image tags support deployment traceability and rollback procedures. On December 16, 2026, deployment concurrency protection, previous revision capture, automatic rollback logic, and post-rollback health checks were implemented. Manual rollback and production restoration were successfully verified. Automatic rollback execution during a deployment failure remains untested.
 
 ### Persistent Firestore Integration — December 15, 2026
 
@@ -761,12 +805,57 @@ The initial deployment following pull request #11 failed because the Docker imag
 - [Successful CI/CD workflow #16](https://github.com/Albano277/CyberShield/actions/runs/49714539496)
 - Jira: CS-8 and CS-45.
 
+## Safe Deployment and Rollback — December 16, 2026
+
+### Deployment Safeguards
+
+- Automated tests must pass before Docker builds and production deployment.
+- Production deployment is restricted to the main branch.
+- Concurrency protection prevents overlapping production deployments.
+- Previous Cloud Run revisions are captured before deployment.
+- Automatic rollback logic restores previous revisions when deployment or post-deployment verification fails.
+- Post-rollback health checks verify application availability.
+
+### Testing and Verification
+
+| Test | Result |
+|---|---|
+| Intentional frontend test failure — Workflow #20 | Expected failure; Docker builds skipped |
+| Restored frontend tests — Workflow #21 | Passed |
+| Rollback configuration — Workflow #22 | Passed |
+| Manual Cloud Run rollback | Successful |
+| Production traffic restoration | Successful |
+| Firestore data persistence | Verified |
+| Production deployment — Workflow #24 | Passed in 2m 32s |
+
+### Manual Rollback Procedure
+
+1. Open Google Cloud Console and navigate to Cloud Run.
+2. Select the affected CyberShield service.
+3. Open Revision History and select Manage traffic.
+4. Send 100% of traffic to a previously verified working revision.
+5. Save the configuration and verify application connectivity.
+6. Confirm that existing Firestore incident records remain accessible.
+
+During testing, backend traffic was successfully redirected to revision `cybershield-backend-00007-4zd` and subsequently restored to `cybershield-backend-00008-p96`.
+
+### Verification Limitations
+
+Manual rollback and production restoration were successfully tested. Automatic rollback is implemented but has not been exercised during a production deployment failure. The simulated feature-branch test failure verified that failed tests prevent subsequent Docker builds; production deployment is independently restricted to the main branch.
+
+### Related Project Resources
+
+- [Pull Request #14](https://github.com/Albano277/CyberShield/pull/14)
+- [CS-50: Safe Deployment and Rollback](https://cybershieldalbano.atlassian.net/browse/CS-50)
+- [CS-55: Deployment Failure Handling](https://cybershieldalbano.atlassian.net/browse/CS-55)
+- [CS-56: Rollback Testing](https://cybershieldalbano.atlassian.net/browse/CS-56)
+
 ## Current MVP Limitations
 
 - A separate incident type field is not yet implemented.
 - Full local Docker Compose database connectivity requires re-verification after the Firestore migration.
 - User authentication and role-based authorization are not yet implemented.
-- Deployment failure handling and rollback verification remain pending.
+- Automatic rollback is implemented, but execution during a production deployment failure has not yet been verified. Manual rollback and production restoration were successfully tested.
 - Cloud monitoring and logging configuration remain pending.
 - Advanced incident filtering, investigation findings, and additional reporting features are planned for future development.
 - Backend development dependencies have 18 moderate vulnerabilities requiring further review and remediation.
