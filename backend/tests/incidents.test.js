@@ -4,7 +4,7 @@
 
 const request = require('supertest');
 const app = require('../server');
-
+const { db, incidentsCollection } = require('../firestore');
 const validIncident = {
     title: 'Suspicious Login Attempt',
     description: 'Multiple failed authentication attempts detected.',
@@ -12,6 +12,26 @@ const validIncident = {
 };
 
 describe('CyberShield API', () => {
+    // AI-assisted cleanup for isolated database testing.
+    beforeEach(async () => {
+        if (
+            process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8081' ||
+            db.projectId !== 'demo-cybershield'
+        ) {
+            throw new Error('Unsafe database cleanup prevented');
+        }
+
+        const snapshot = await incidentsCollection.get();
+
+        await Promise.all(
+            snapshot.docs.map(doc => doc.ref.delete())
+        );
+    });
+
+    afterAll(async () => {
+        await db.terminate();
+    });
+
 
     test('Health endpoint returns healthy status', async () => {
         const response = await request(app)

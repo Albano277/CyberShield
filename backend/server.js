@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+const { incidentsCollection } = require('./firestore');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -25,17 +26,33 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-// In-memory incident storage
-const incidents = [];
-let nextId = 1;
 
-// Get all reported incidents
-app.get('/api/incidents', (req, res) => {
-    res.status(200).json(incidents);
+
+// AI-assisted Firestore integration
+// Retrieve incidents from persistent database storage
+app.get('/api/incidents', async (req, res) => {
+    try {
+        const snapshot = await incidentsCollection
+            .orderBy('createdAt', 'asc')
+            .get();
+
+        const records = snapshot.docs.map(doc => ({
+            ...doc.data(),
+            id: doc.id
+        }));
+
+        res.status(200).json(records);
+    } catch (error) {
+        console.error('Firestore retrieval error:', error);
+        res.status(500).json({
+            message: 'Failed to retrieve incidents'
+        });
+    }
 });
 
+
 // Report a new cybersecurity incident
-app.post('/api/incidents', (req, res) => {
+app.post('/api/incidents', async (req, res) => {
     const { title, description, severity } = req.body || {};
 
     if (
@@ -48,42 +65,65 @@ app.post('/api/incidents', (req, res) => {
         });
     }
 
-    const incident = {
-        id: nextId++,
-        title: title.trim(),
-        description: description.trim(),
-        severity,
-        status: 'Open',
-        createdAt: new Date().toISOString()
-    };
+    try {
+        const docRef = incidentsCollection.doc();
 
-    incidents.push(incident);
-    res.status(201).json(incident);
+        const incident = {
+            id: docRef.id,
+            title: title.trim(),
+            description: description.trim(),
+            severity,
+            status: 'Open',
+            createdAt: new Date().toISOString()
+        };
+
+        await docRef.set(incident);
+
+        res.status(201).json(incident);
+    } catch (error) {
+        console.error('Firestore creation error:', error);
+        res.status(500).json({
+            message: 'Failed to report incident'
+        });
+    }
 });
 
 // Update an incident status
-app.patch('/api/incidents/:id', (req, res) => {
-    const incident = incidents.find(
-        item => item.id === Number(req.params.id)
-    );
+app.patch('/api/incidents/:id', async (req, res) => {
+    try {
+        const docRef = incidentsCollection.doc(req.params.id);
+        const doc = await docRef.get();
 
-    if (!incident) {
-        return res.status(404).json({
-            message: 'Incident not found'
+        if (!doc.exists) {
+            return res.status(404).json({
+                message: 'Incident not found'
+            });
+        }
+
+        const { status } = req.body || {};
+        const validStatuses = [
+            'Open', 'Investigating', 'Resolved'
+        ];
+
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({
+                message: 'Invalid incident status'
+            });
+        }
+
+        await docRef.update({ status });
+
+        res.status(200).json({
+            ...doc.data(),
+            id: doc.id,
+            status
+        });
+    } catch (error) {
+        console.error('Firestore update error:', error);
+        res.status(500).json({
+            message: 'Failed to update incident status'
         });
     }
-
-    const { status } = req.body || {};
-    const validStatuses = ['Open', 'Investigating', 'Resolved'];
-
-    if (!validStatuses.includes(status)) {
-        return res.status(400).json({
-            message: 'Invalid incident status'
-        });
-    }
-
-    incident.status = status;
-    res.status(200).json(incident);
 });
 
 // AI-assisted modification to support automated API testing.
