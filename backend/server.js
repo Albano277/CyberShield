@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
@@ -59,9 +60,6 @@ app.get('/api/incidents', async (req, res) => {
     }
 });
 
-
-// Report a new cybersecurity incident
-
 // Report a new cybersecurity incident
 app.post('/api/incidents', async (req, res) => {
     const { title, description, severity, type } = req.body || {};
@@ -87,6 +85,7 @@ app.post('/api/incidents', async (req, res) => {
             type,
             severity,
             status: 'Open',
+            findings: '',
             createdAt: new Date().toISOString()
         };
 
@@ -101,9 +100,7 @@ app.post('/api/incidents', async (req, res) => {
     }
 });
 
-
-
-// Update an incident status
+// AI-assisted investigation status and findings updates
 app.patch('/api/incidents/:id', async (req, res) => {
     try {
         const docRef = incidentsCollection.doc(req.params.id);
@@ -115,28 +112,63 @@ app.patch('/api/incidents/:id', async (req, res) => {
             });
         }
 
-        const { status } = req.body || {};
+        const { status, findings } = req.body || {};
+
         const validStatuses = [
             'Open', 'Investigating', 'Resolved'
         ];
 
-        if (!validStatuses.includes(status)) {
+        const updates = {};
+
+        // Validate status when provided
+        if (status !== undefined) {
+            if (!validStatuses.includes(status)) {
+                return res.status(400).json({
+                    message: 'Invalid incident status'
+                });
+            }
+
+            updates.status = status;
+        }
+
+        // Validate investigation findings when provided
+        if (findings !== undefined) {
+            if (
+                typeof findings !== 'string' ||
+                findings.length > 5000
+            ) {
+                return res.status(400).json({
+                    message: 'Investigation findings must be text and cannot exceed 5000 characters'
+                });
+            }
+
+            updates.findings = findings.trim();
+        }
+
+        // Reject requests without supported update fields
+        if (Object.keys(updates).length === 0) {
             return res.status(400).json({
-                message: 'Invalid incident status'
+                message: 'Provide a valid status or investigation findings'
             });
         }
 
-        await docRef.update({ status });
+        // Record the most recent investigation update
+        updates.updatedAt = new Date().toISOString();
+
+        await docRef.update(updates);
+
+        // Retrieve the updated incident from Firestore
+        const updatedDoc = await docRef.get();
 
         res.status(200).json({
-            ...doc.data(),
-            id: doc.id,
-            status
+            ...updatedDoc.data(),
+            id: updatedDoc.id
         });
+
     } catch (error) {
         console.error('Firestore update error:', error);
         res.status(500).json({
-            message: 'Failed to update incident status'
+            message: 'Failed to update incident'
         });
     }
 });

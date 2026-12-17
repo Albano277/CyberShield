@@ -679,3 +679,59 @@ footer {
     width: auto;
   }
 }
+
+/* AI-assisted investigation findings styling */
+.findings-editor {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #26384e;
+  border-radius: 8px;
+  background: #122032;
+}
+
+.findings-editor h3 {
+  margin: 0 0 8px;
+  color: #f8fafc;
+  font-size: 18px;
+}
+
+.findings-editor > p {
+  margin: 0;
+  color: #a9b8ca;
+  font-size: 14px;
+}
+
+.panel .findings-editor form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.findings-editor label,
+.findings-editor textarea,
+.findings-editor .character-count,
+.findings-editor .success-message,
+.findings-editor .error-message {
+  grid-column: 1 / -1;
+}
+
+.findings-editor textarea {
+  min-height: 130px;
+}
+
+.character-count {
+  color: #a9b8ca;
+  font-size: 12px;
+  text-align: right;
+}
+
+.findings-editor .success-message,
+.findings-editor .error-message {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .findings-editor {
+    padding: 14px;
+  }
+}
