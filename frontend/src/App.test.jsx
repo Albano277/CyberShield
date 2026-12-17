@@ -351,4 +351,167 @@ describe('CyberShield Frontend', () => {
       screen.getByText('Backend Disconnected')
     ).toBeInTheDocument()
   })
+
+  // AI-assisted individual incident detail tests.
+  test('Opens and displays individual incident details', async () => {
+    const user = userEvent.setup()
+
+    fetch.mockImplementationOnce(() =>
+      mockResponse([sampleIncident])
+    )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    const details = screen.getByRole('region', {
+      name: 'Incident Details',
+    })
+
+    expect(details).toBeInTheDocument()
+
+    expect(
+      within(details).getByText(sampleIncident.title)
+    ).toBeInTheDocument()
+
+    expect(
+      within(details).getByText(sampleIncident.description)
+    ).toBeInTheDocument()
+
+    expect(
+      within(details).getByText(sampleIncident.type)
+    ).toBeInTheDocument()
+
+    expect(
+      within(details).getByText(sampleIncident.severity)
+    ).toBeInTheDocument()
+
+    expect(
+      within(details).getByText(sampleIncident.status)
+    ).toBeInTheDocument()
+
+    expect(
+      within(details).getByText('#1')
+    ).toBeInTheDocument()
+
+    expect(
+      within(details).getByText(
+        new Date(sampleIncident.createdAt).toLocaleString()
+      )
+    ).toBeInTheDocument()
+  })
+
+  test('Closes the individual incident detail panel', async () => {
+    const user = userEvent.setup()
+
+    fetch.mockImplementationOnce(() =>
+      mockResponse([sampleIncident])
+    )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Close Details',
+      })
+    )
+
+    expect(
+      screen.queryByRole('region', {
+        name: 'Incident Details',
+      })
+    ).not.toBeInTheDocument()
+  })
+
+  test('Switches between individual incident details', async () => {
+    const user = userEvent.setup()
+
+    const secondIncident = {
+      ...sampleIncident,
+      id: 2,
+      title: 'Suspected Phishing Email',
+      description: 'Suspicious email requesting credentials.',
+      type: 'Phishing',
+    }
+
+    fetch.mockImplementationOnce(() =>
+      mockResponse([sampleIncident, secondIncident])
+    )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'View details for incident 2',
+      })
+    )
+
+    const details = screen.getByRole('region', {
+      name: 'Incident Details',
+    })
+
+    expect(
+      within(details).getByText(secondIncident.title)
+    ).toBeInTheDocument()
+
+    expect(
+      within(details).queryByText(sampleIncident.title)
+    ).not.toBeInTheDocument()
+  })
+
+  test('Synchronizes incident details after status updates', async () => {
+    const user = userEvent.setup()
+
+    fetch
+      .mockImplementationOnce(() =>
+        mockResponse([sampleIncident])
+      )
+      .mockImplementationOnce(() =>
+        mockResponse({
+          ...sampleIncident,
+          status: 'Investigating',
+        })
+      )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    await user.selectOptions(
+      screen.getByLabelText('Status for incident 1'),
+      'Investigating'
+    )
+
+    await screen.findByText(
+      'Incident status updated successfully.'
+    )
+
+    const details = screen.getByRole('region', {
+      name: 'Incident Details',
+    })
+
+    expect(
+      within(details).getByText('Investigating')
+    ).toBeInTheDocument()
+  })
 })
