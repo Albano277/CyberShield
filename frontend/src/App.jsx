@@ -41,6 +41,13 @@ function App() {
   const [connected, setConnected] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
+  // AI-assisted individual incident selection
+  const [selectedIncidentId, setSelectedIncidentId] = useState(null)
+
+  const selectedIncident = incidents.find(
+    incident => incident.id === selectedIncidentId
+  )
+
   // Load incidents from the backend
   useEffect(() => {
     apiRequest('/api/incidents')
@@ -287,6 +294,7 @@ function App() {
                   <th>Severity</th>
                   <th>Status</th>
                   <th>Reported</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
 
@@ -337,6 +345,27 @@ function App() {
                       ).toLocaleString()}
                     </td>
 
+                    {/* AI-assisted incident detail controls */}
+                    <td>
+                      <button
+                        type="button"
+                        className="details-button"
+                        aria-label={`View details for incident ${incident.id}`}
+                        aria-expanded={selectedIncidentId === incident.id}
+                        onClick={() =>
+                          setSelectedIncidentId(previous =>
+                            previous === incident.id
+                              ? null
+                              : incident.id
+                          )
+                        }
+                      >
+                        {selectedIncidentId === incident.id
+                          ? 'Hide Details'
+                          : 'View Details'}
+                      </button>
+                    </td>
+
                   </tr>
                 ))}
               </tbody>
@@ -344,6 +373,80 @@ function App() {
 
           </div>
         )}
+
+        {/* AI-assisted individual incident detail panel */}
+        {selectedIncident && (
+          <section
+            className="incident-details"
+            aria-labelledby="incident-details-heading"
+          >
+            <div className="details-header">
+              <h3 id="incident-details-heading">
+                Incident Details
+              </h3>
+
+              <button
+                type="button"
+                className="details-button"
+                onClick={() => setSelectedIncidentId(null)}
+              >
+                Close Details
+              </button>
+            </div>
+
+            <dl className="details-grid">
+
+              <div className="detail-item">
+                <dt>Incident ID</dt>
+                <dd>#{selectedIncident.id}</dd>
+              </div>
+
+              <div className="detail-item">
+                <dt>Incident Title</dt>
+                <dd>{selectedIncident.title}</dd>
+              </div>
+
+              <div className="detail-item">
+                <dt>Incident Type</dt>
+                <dd>
+                  {selectedIncident.type || 'Unclassified'}
+                </dd>
+              </div>
+
+              <div className="detail-item">
+                <dt>Severity Level</dt>
+                <dd>
+                  <span className={
+                    `severity ${selectedIncident.severity.toLowerCase()}`
+                  }>
+                    {selectedIncident.severity}
+                  </span>
+                </dd>
+              </div>
+
+              <div className="detail-item">
+                <dt>Investigation Status</dt>
+                <dd>{selectedIncident.status}</dd>
+              </div>
+
+              <div className="detail-item">
+                <dt>Creation Date</dt>
+                <dd>
+                  {new Date(
+                    selectedIncident.createdAt
+                  ).toLocaleString()}
+                </dd>
+              </div>
+
+              <div className="detail-item full-width">
+                <dt>Full Incident Description</dt>
+                <dd>{selectedIncident.description}</dd>
+              </div>
+
+            </dl>
+          </section>
+        )}
+
       </section>
 
       <footer>
