@@ -1,6 +1,8 @@
+
 // AI-generated frontend test cases using ChatGPT.
 // Tests verify CyberShield's interface, incident reporting,
-// validation, dashboard statistics, and investigation tracking.
+// classification, validation, dashboard statistics,
+// and investigation tracking.
 
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,6 +13,7 @@ const sampleIncident = {
   id: 1,
   title: 'Suspicious Login Attempt',
   description: 'Multiple failed authentication attempts.',
+  type: 'Unauthorized Access',
   severity: 'High',
   status: 'Open',
   createdAt: '2026-12-14T12:00:00Z',
@@ -69,6 +72,11 @@ describe('CyberShield Frontend', () => {
     expect(
       screen.getByText(sampleIncident.description)
     ).toBeInTheDocument()
+
+    expect(
+      within(screen.getByRole('table'))
+        .getByText(sampleIncident.type)
+    ).toBeInTheDocument()
   })
 
   test('Successfully submits and classifies an incident', async () => {
@@ -95,6 +103,11 @@ describe('CyberShield Frontend', () => {
     )
 
     await user.selectOptions(
+      screen.getByLabelText('Incident Type'),
+      sampleIncident.type
+    )
+
+    await user.selectOptions(
       screen.getByLabelText('Severity Level'),
       'High'
     )
@@ -118,10 +131,20 @@ describe('CyberShield Frontend', () => {
         body: JSON.stringify({
           title: sampleIncident.title,
           description: sampleIncident.description,
+          type: sampleIncident.type,
           severity: 'High',
         }),
       })
     )
+
+    expect(
+      screen.getByLabelText('Incident Type')
+    ).toHaveValue('')
+
+    expect(
+      within(screen.getByRole('table'))
+        .getByText(sampleIncident.type)
+    ).toBeInTheDocument()
   })
 
   test('Enforces required incident form fields', async () => {
@@ -139,6 +162,10 @@ describe('CyberShield Frontend', () => {
       screen.getByLabelText('Description')
     ).toBeRequired()
 
+    expect(
+      screen.getByLabelText('Incident Type')
+    ).toBeRequired()
+
     await user.click(
       screen.getByRole('button', {
         name: 'Report Incident',
@@ -146,6 +173,82 @@ describe('CyberShield Frontend', () => {
     )
 
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  // AI-assisted incident classification tests.
+  test('Displays all supported incident type options', async () => {
+    render(<App />)
+
+    await screen.findByText('Backend Connected')
+
+    const typeSelect = screen.getByLabelText('Incident Type')
+
+    const expectedTypes = [
+      'Phishing',
+      'Malware',
+      'Unauthorized Access',
+      'Data Breach',
+      'Denial of Service',
+      'Suspicious Network Activity',
+      'Other',
+    ]
+
+    for (const type of expectedTypes) {
+      expect(
+        within(typeSelect).getByRole('option', {
+          name: type,
+        })
+      ).toBeInTheDocument()
+    }
+
+    expect(
+      within(typeSelect).getAllByRole('option')
+    ).toHaveLength(8)
+  })
+
+  test('Prevents submission without an incident type', async () => {
+    const user = userEvent.setup()
+
+    render(<App />)
+
+    await screen.findByText('Backend Connected')
+
+    await user.type(
+      screen.getByLabelText('Incident Title'),
+      sampleIncident.title
+    )
+
+    await user.type(
+      screen.getByLabelText('Description'),
+      sampleIncident.description
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Report Incident',
+      })
+    )
+
+    expect(
+      screen.getByLabelText('Incident Type')
+    ).toBeInvalid()
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  test('Displays older incidents as Unclassified', async () => {
+    const legacyIncident = { ...sampleIncident }
+    delete legacyIncident.type
+
+    fetch.mockImplementationOnce(() =>
+      mockResponse([legacyIncident])
+    )
+
+    render(<App />)
+
+    expect(
+      await screen.findByText('Unclassified')
+    ).toBeInTheDocument()
   })
 
   test('Successfully updates investigation status', async () => {
@@ -249,4 +352,3 @@ describe('CyberShield Frontend', () => {
     ).toBeInTheDocument()
   })
 })
-
