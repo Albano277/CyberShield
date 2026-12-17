@@ -6,6 +6,17 @@ const { incidentsCollection } = require('./firestore');
 const app = express();
 const PORT = process.env.PORT || 8080;
 
+// AI-assisted incident type classification and validation
+const validIncidentTypes = [
+    'Phishing',
+    'Malware',
+    'Unauthorized Access',
+    'Data Breach',
+    'Denial of Service',
+    'Suspicious Network Activity',
+    'Other'
+];
+
 // Middleware
 app.use(cors());
 app.use(express.json());
@@ -25,8 +36,6 @@ app.get('/api/health', (req, res) => {
         timestamp: new Date().toISOString()
     });
 });
-
-
 
 // AI-assisted Firestore integration
 // Retrieve incidents from persistent database storage
@@ -52,16 +61,19 @@ app.get('/api/incidents', async (req, res) => {
 
 
 // Report a new cybersecurity incident
+
+// Report a new cybersecurity incident
 app.post('/api/incidents', async (req, res) => {
-    const { title, description, severity } = req.body || {};
+    const { title, description, severity, type } = req.body || {};
 
     if (
         typeof title !== 'string' || !title.trim() ||
         typeof description !== 'string' || !description.trim() ||
-        !['Low', 'Medium', 'High', 'Critical'].includes(severity)
+        !['Low', 'Medium', 'High', 'Critical'].includes(severity) ||
+        !validIncidentTypes.includes(type)
     ) {
         return res.status(400).json({
-            message: 'Valid title, description, and severity are required'
+            message: 'Valid title, description, severity, and incident type are required'
         });
     }
 
@@ -72,6 +84,7 @@ app.post('/api/incidents', async (req, res) => {
             id: docRef.id,
             title: title.trim(),
             description: description.trim(),
+            type,
             severity,
             status: 'Open',
             createdAt: new Date().toISOString()
@@ -87,6 +100,8 @@ app.post('/api/incidents', async (req, res) => {
         });
     }
 });
+
+
 
 // Update an incident status
 app.patch('/api/incidents/:id', async (req, res) => {

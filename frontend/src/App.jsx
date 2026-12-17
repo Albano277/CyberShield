@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -6,6 +7,17 @@ const API_URL =
 
 const severities = ['Low', 'Medium', 'High', 'Critical']
 const statuses = ['Open', 'Investigating', 'Resolved']
+
+// AI-assisted incident type classification
+const incidentTypes = [
+  'Phishing',
+  'Malware',
+  'Unauthorized Access',
+  'Data Breach',
+  'Denial of Service',
+  'Suspicious Network Activity',
+  'Other'
+]
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_URL}${path}`, options)
@@ -22,6 +34,7 @@ function App() {
   const [incidents, setIncidents] = useState([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [type, setType] = useState('')
   const [severity, setSeverity] = useState('Medium')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -58,6 +71,7 @@ function App() {
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim(),
+          type,
           severity
         })
       })
@@ -65,6 +79,7 @@ function App() {
       setIncidents(previous => [...previous, incident])
       setTitle('')
       setDescription('')
+      setType('')
       setSeverity('Medium')
       setConnected(true)
       setMessage('Incident reported successfully.')
@@ -205,6 +220,29 @@ function App() {
             required
           />
 
+          {/* AI-assisted incident type dropdown */}
+          <label htmlFor="type">Incident Type</label>
+
+          <select
+            id="type"
+            value={type}
+            onChange={e => setType(e.target.value)}
+            required
+          >
+            <option value="" disabled>
+              Select an incident type
+            </option>
+
+            {incidentTypes.map(incidentType => (
+              <option
+                key={incidentType}
+                value={incidentType}
+              >
+                {incidentType}
+              </option>
+            ))}
+          </select>
+
           <label htmlFor="severity">Severity Level</label>
 
           <select
@@ -245,6 +283,7 @@ function App() {
                 <tr>
                   <th>ID</th>
                   <th>Incident</th>
+                  <th>Incident Type</th>
                   <th>Severity</th>
                   <th>Status</th>
                   <th>Reported</th>
@@ -261,6 +300,9 @@ function App() {
                       <strong>{incident.title}</strong>
                       <p>{incident.description}</p>
                     </td>
+
+                    {/* Preserve compatibility with older records */}
+                    <td>{incident.type || 'Unclassified'}</td>
 
                     <td>
                       <span className={
