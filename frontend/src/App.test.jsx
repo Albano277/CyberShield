@@ -514,4 +514,305 @@ describe('CyberShield Frontend', () => {
       within(details).getByText('Investigating')
     ).toBeInTheDocument()
   })
+
+  // AI-assisted investigation findings tests.
+
+  test('Displays previously saved investigation findings', async () => {
+    const user = userEvent.setup()
+
+    const findings = 'Authentication logs reviewed.'
+
+    fetch.mockImplementationOnce(() =>
+      mockResponse([
+        { ...sampleIncident, findings }
+      ])
+    )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    expect(
+      screen.getByLabelText('Investigation Notes')
+    ).toHaveValue(findings)
+  })
+
+  test('Successfully enters and saves investigation findings', async () => {
+    const user = userEvent.setup()
+
+    const findings = 'Suspicious authentication activity confirmed.'
+
+    fetch
+      .mockImplementationOnce(() =>
+        mockResponse([sampleIncident])
+      )
+      .mockImplementationOnce(() =>
+        mockResponse({
+          ...sampleIncident,
+          findings,
+        })
+      )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    const notes = screen.getByLabelText(
+      'Investigation Notes'
+    )
+
+    expect(notes).toHaveValue('')
+
+    await user.type(notes, findings)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save Findings',
+      })
+    )
+
+    expect(
+      await screen.findByText(
+        'Investigation findings saved successfully.'
+      )
+    ).toBeInTheDocument()
+
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/incidents/1'),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ findings }),
+      })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Close Details',
+      })
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    expect(
+      screen.getByLabelText('Investigation Notes')
+    ).toHaveValue(findings)
+  })
+
+  test('Successfully updates existing investigation findings', async () => {
+    const user = userEvent.setup()
+
+    const initialFindings = 'Initial evidence reviewed.'
+    const updatedFindings = 'Additional evidence documented.'
+
+    fetch
+      .mockImplementationOnce(() =>
+        mockResponse([
+          {
+            ...sampleIncident,
+            findings: initialFindings,
+          },
+        ])
+      )
+      .mockImplementationOnce(() =>
+        mockResponse({
+          ...sampleIncident,
+          findings: updatedFindings,
+        })
+      )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    const notes = screen.getByLabelText(
+      'Investigation Notes'
+    )
+
+    expect(notes).toHaveValue(initialFindings)
+
+    await user.clear(notes)
+    await user.type(notes, updatedFindings)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save Findings',
+      })
+    )
+
+    expect(
+      await screen.findByText(
+        'Investigation findings saved successfully.'
+      )
+    ).toBeInTheDocument()
+
+    expect(notes).toHaveValue(updatedFindings)
+
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/incidents/1'),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({
+          findings: updatedFindings,
+        }),
+      })
+    )
+  })
+
+  test('Displays investigation findings update errors', async () => {
+    const user = userEvent.setup()
+
+    fetch
+      .mockImplementationOnce(() =>
+        mockResponse([sampleIncident])
+      )
+      .mockImplementationOnce(() =>
+        mockResponse({
+          message: 'Failed to update incident',
+        }, false)
+      )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    const notes = screen.getByLabelText(
+      'Investigation Notes'
+    )
+
+    await user.type(
+      notes,
+      'Investigation notes awaiting confirmation.'
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Save Findings',
+      })
+    )
+
+    expect(
+      await screen.findByRole('alert')
+    ).toHaveTextContent(
+      'Failed to update incident'
+    )
+
+    expect(notes).toHaveValue(
+      'Investigation notes awaiting confirmation.'
+    )
+
+    expect(
+      screen.queryByText(
+        'Investigation findings saved successfully.'
+      )
+    ).not.toBeInTheDocument()
+  })
+
+  test('Prevents unsaved findings from transferring between incidents', async () => {
+    const user = userEvent.setup()
+
+    const secondIncident = {
+      ...sampleIncident,
+      id: 2,
+      title: 'Suspected Phishing Email',
+      type: 'Phishing',
+      findings: 'Email headers reviewed.',
+    }
+
+    fetch.mockImplementationOnce(() =>
+      mockResponse([
+        sampleIncident,
+        secondIncident,
+      ])
+    )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    await user.type(
+      screen.getByLabelText('Investigation Notes'),
+      'Unsaved notes for incident one.'
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'View details for incident 2',
+      })
+    )
+
+    expect(
+      screen.getByLabelText('Investigation Notes')
+    ).toHaveValue(secondIncident.findings)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    expect(
+      screen.getByLabelText('Investigation Notes')
+    ).toHaveValue('')
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  test('Enforces findings character limit and updates character counter', async () => {
+    const user = userEvent.setup()
+
+    fetch.mockImplementationOnce(() =>
+      mockResponse([sampleIncident])
+    )
+
+    render(<App />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'View details for incident 1',
+      })
+    )
+
+    const notes = screen.getByLabelText(
+      'Investigation Notes'
+    )
+
+    expect(notes).toHaveAttribute(
+      'maxlength',
+      '5000'
+    )
+
+    expect(
+      screen.getByText('0 / 5000 characters')
+    ).toBeInTheDocument()
+
+    await user.type(notes, 'Evidence')
+
+    expect(
+      screen.getByText('8 / 5000 characters')
+    ).toBeInTheDocument()
+  })
 })

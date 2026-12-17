@@ -30,6 +30,89 @@ async function apiRequest(path, options = {}) {
   return data
 }
 
+// AI-assisted investigation findings editor
+function FindingsEditor({ incident, onSave }) {
+  const [findings, setFindings] = useState(
+    incident.findings || ''
+  )
+
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const [saveError, setSaveError] = useState('')
+
+  async function saveFindings(event) {
+    event.preventDefault()
+    setSaving(true)
+    setFeedback('')
+    setSaveError('')
+
+    try {
+      const updated = await onSave(
+        incident.id,
+        findings
+      )
+
+      setFindings(updated.findings || '')
+      setFeedback('Investigation findings saved successfully.')
+    } catch (err) {
+      setSaveError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="findings-editor">
+      <h3>Investigation Findings</h3>
+
+      <p>
+        Document investigation results, evidence,
+        and actions taken.
+      </p>
+
+      <form onSubmit={saveFindings}>
+        <label htmlFor="findings">
+          Investigation Notes
+        </label>
+
+        <textarea
+          id="findings"
+          value={findings}
+          onChange={e => {
+            setFindings(e.target.value)
+            setFeedback('')
+            setSaveError('')
+          }}
+          placeholder="Enter investigation findings..."
+          rows={5}
+          maxLength={5000}
+          disabled={saving}
+        />
+
+        <span className="character-count">
+          {findings.length} / 5000 characters
+        </span>
+
+        <button type="submit" disabled={saving}>
+          {saving ? 'Saving...' : 'Save Findings'}
+        </button>
+
+        {feedback && (
+          <p className="success-message" role="status">
+            {feedback}
+          </p>
+        )}
+
+        {saveError && (
+          <p className="error-message" role="alert">
+            {saveError}
+          </p>
+        )}
+      </form>
+    </div>
+  )
+}
+
 function App() {
   const [incidents, setIncidents] = useState([])
   const [title, setTitle] = useState('')
@@ -96,6 +179,31 @@ function App() {
       setSubmitting(false)
     }
   }
+
+  // AI-assisted investigation findings persistence
+  async function updateFindings(id, findings) {
+    const updated = await apiRequest(
+      `/api/incidents/${id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ findings })
+      }
+    )
+
+    setIncidents(previous =>
+      previous.map(incident =>
+        incident.id === id ? updated : incident
+      )
+    )
+
+    setConnected(true)
+
+    return updated
+  }
+
 
   // Update investigation status
   async function updateStatus(id, status) {
@@ -444,6 +552,14 @@ function App() {
               </div>
 
             </dl>
+
+            {/* AI-assisted investigation findings interface */}
+            <FindingsEditor
+              key={selectedIncident.id}
+              incident={selectedIncident}
+              onSave={updateFindings}
+            />
+
           </section>
         )}
 

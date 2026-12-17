@@ -173,4 +173,192 @@ describe('CyberShield API', () => {
         expect(response.statusCode).toBe(404);
         expect(response.body.message).toBe('Incident not found');
     });
+
+    // AI-assisted investigation findings tests.
+
+    test('Initializes new incidents with empty investigation findings', async () => {
+        const response = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(response.statusCode).toBe(201);
+        expect(response.body.findings).toBe('');
+    });
+
+    test('Successfully saves investigation findings', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const findings = 'Reviewed authentication logs and identified suspicious login activity.';
+
+        const response = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({ findings });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.findings).toBe(findings);
+        expect(response.body.status).toBe('Open');
+        expect(response.body.updatedAt).toBeDefined();
+    });
+
+    test('Successfully updates existing investigation findings', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const initial = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({
+                findings: 'Initial investigation completed.'
+            });
+
+        expect(initial.statusCode).toBe(200);
+
+        const response = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({
+                findings: 'Additional evidence reviewed and documented.'
+            });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.findings).toBe(
+            'Additional evidence reviewed and documented.'
+        );
+    });
+
+    test('Updates investigation status and findings simultaneously', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const response = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({
+                status: 'Investigating',
+                findings: 'Security logs are under review.'
+            });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.status).toBe('Investigating');
+        expect(response.body.findings).toBe(
+            'Security logs are under review.'
+        );
+    });
+
+    test('Persists investigation findings in Firestore', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const findings = 'Evidence collected and investigation documented.';
+
+        const updated = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({ findings });
+
+        expect(updated.statusCode).toBe(200);
+
+        const stored = await incidentsCollection
+            .doc(created.body.id)
+            .get();
+
+        expect(stored.exists).toBe(true);
+        expect(stored.data().findings).toBe(findings);
+
+        const response = await request(app)
+            .get('/api/incidents');
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    id: created.body.id,
+                    findings
+                })
+            ])
+        );
+    });
+
+    test('Rejects non-text investigation findings', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const response = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({ findings: 12345 });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            'Investigation findings must be text and cannot exceed 5000 characters'
+        );
+    });
+
+    test('Rejects investigation findings exceeding 5000 characters', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const response = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({ findings: 'a'.repeat(5001) });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            'Investigation findings must be text and cannot exceed 5000 characters'
+        );
+    });
+
+    test('Rejects empty incident update requests', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const response = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({});
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            'Provide a valid status or investigation findings'
+        );
+    });
+
+    test('Allows analysts to clear investigation findings', async () => {
+        const created = await request(app)
+            .post('/api/incidents')
+            .send(validIncident);
+
+        expect(created.statusCode).toBe(201);
+
+        const initial = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({
+                findings: 'Initial investigation notes.'
+            });
+
+        expect(initial.statusCode).toBe(200);
+
+        const response = await request(app)
+            .patch(`/api/incidents/${created.body.id}`)
+            .send({ findings: '' });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.findings).toBe('');
+    });
 });
