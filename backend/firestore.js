@@ -24,4 +24,12 @@ const db = new Firestore({
 
 const incidentsCollection = db.collection('incidents');
 
-module.exports = { db, incidentsCollection };
+// AI-assisted RBAC configuration.
+// Stores approved user roles for backend authorization.
+const usersCollection = db.collection('users');
+
+module.exports = {
+    db,
+    incidentsCollection,
+    usersCollection
+};

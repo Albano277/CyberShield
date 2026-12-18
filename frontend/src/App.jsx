@@ -44,7 +44,9 @@ async function apiRequest(path, options = {}) {
   const data = await response.json()
 
   if (!response.ok) {
-    throw new Error(data.message || 'Request failed')
+    const error = new Error(data.message || 'Request failed')
+    error.status = response.status
+    throw error
   }
 
   return data
@@ -133,7 +135,52 @@ function FindingsEditor({ incident, onSave }) {
   )
 }
 
-function Dashboard({ user }) {
+// AI-assisted administrator controls; all mutations are authorized by the API.
+function Dashboard({ user, role }) {
+  const [users, setUsers] = useState([])
+  const [adminBusy, setAdminBusy] = useState(false)
+  const [adminError, setAdminError] = useState('')
+  const [adminMessage, setAdminMessage] = useState('')
+
+  useEffect(() => {
+    if (role !== 'admin') return
+    let active = true
+    apiRequest('/api/admin/users')
+      .then(data => { if (active) setUsers(data) })
+      .catch(err => { if (active) setAdminError(err.message) })
+    return () => { active = false }
+  }, [role])
+
+  async function changeRole(uid, newRole) {
+    setAdminBusy(true)
+    setAdminError('')
+    setAdminMessage('')
+    try {
+      const updated = await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: newRole })
+      })
+      setUsers(previous => previous.map(item => item.uid === uid ? updated : item))
+      setAdminMessage('User role updated successfully.')
+    } catch (err) { setAdminError(err.message) }
+    finally { setAdminBusy(false) }
+  }
+
+  async function assignIncident(id, assignedTo) {
+    setAdminBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const updated = await apiRequest(`/api/admin/incidents/${encodeURIComponent(id)}/assignment`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assignedTo: assignedTo || null })
+      })
+      setIncidents(previous => previous.map(item => item.id === id ? updated : item))
+      setMessage('Investigation assignment updated successfully.')
+    } catch (err) { setError(err.message) }
+    finally { setAdminBusy(false) }
+  }
+
   const [incidents, setIncidents] = useState([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -159,9 +206,9 @@ function Dashboard({ user }) {
         setConnected(true)
         setError('')
       })
-      .catch(() => {
+      .catch(err => {
         setConnected(false)
-        setError('Unable to connect to the backend.')
+        setError(err.status === 403 ? err.message : 'Unable to connect to the backend.')
       })
   }, [])
   // AI-assisted secure logout and error handling
@@ -287,6 +334,7 @@ function Dashboard({ user }) {
           <span className="session-email">
             {user.email}
           </span>
+          <span className="brand-label">{role === 'admin' ? 'Administrator' : 'Security Analyst'}</span>
 
           <button
             type="button"
@@ -344,6 +392,35 @@ function Dashboard({ user }) {
         <p className="success-message" role="status">
           {message}
         </p>
+      )}
+
+      {role === 'admin' && (
+        <section className="panel" aria-label="Administrator user management">
+          <h2>User Management</h2>
+          <p>Manage approved user permissions. Your own role cannot be changed here.</p>
+          {adminError && <p className="error-message" role="alert">{adminError}</p>}
+          {adminMessage && <p className="success-message" role="status">{adminMessage}</p>}
+          <div className="table-wrapper">
+            <table>
+              <thead><tr><th>User</th><th>Role</th></tr></thead>
+              <tbody>
+                {users.map(account => (
+                  <tr key={account.uid}>
+                    <td>{account.email || account.uid}</td>
+                    <td>
+                      <select aria-label={`Role for ${account.email || account.uid}`}
+                        value={account.role} disabled={adminBusy || account.uid === user.uid}
+                        onChange={e => changeRole(account.uid, e.target.value)}>
+                        <option value="admin">Administrator</option>
+                        <option value="analyst">Security Analyst</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       <section className="panel">
@@ -593,6 +670,24 @@ function Dashboard({ user }) {
 
             </dl>
 
+            {role === 'admin' && (
+              <div className="findings-editor">
+                <h3>Investigation Assignment</h3>
+                <label htmlFor="assigned-analyst">Assigned Analyst</label>
+                <select id="assigned-analyst" value={selectedIncident.assignedTo || ''}
+                  disabled={adminBusy}
+                  onChange={e => assignIncident(selectedIncident.id, e.target.value)}>
+                  <option value="">Unassigned</option>
+                  {selectedIncident.assignedTo && !users.some(account => account.uid === selectedIncident.assignedTo && account.role === 'analyst') && (
+                    <option value={selectedIncident.assignedTo} disabled>Current assignment (not an active analyst)</option>
+                  )}
+                  {users.filter(account => account.role === 'analyst').map(account => (
+                    <option key={account.uid} value={account.uid}>{account.email || account.uid}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* AI-assisted investigation findings interface */}
             <FindingsEditor
               key={selectedIncident.id}
@@ -611,6 +706,31 @@ function Dashboard({ user }) {
 
     </main>
   )
+}
+
+// AI-assisted role verification before mounting protected dashboard content.
+function AuthorizedSession({ user }) {
+  const [role, setRole] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    apiRequest('/api/me').then(profile => {
+      if (!['admin', 'analyst'].includes(profile.role)) throw new Error('Approved user role required.')
+      if (active) setRole(profile.role)
+    }).catch(err => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [user.uid])
+
+  if (!role) return (
+    <main className="login-page">
+      <section className="login-card">
+        <h1>CyberShield</h1>
+        {error ? <p role="alert">Unable to verify access: {error}</p> : <p role="status">Verifying your permissions...</p>}
+        <button type="button" onClick={() => signOut(auth).catch(err => setError(err.message))}>Sign Out</button>
+      </section>
+    </main>
+  )
+  return <Dashboard user={user} role={role} />
 }
 
 // AI-assisted authentication state and session management.
@@ -668,7 +788,7 @@ function App() {
     return <Login />
   }
 
-  return <Dashboard key={user.uid} user={user} />
+  return <AuthorizedSession key={user.uid} user={user} />
 }
 
 export default App

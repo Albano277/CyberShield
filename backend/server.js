@@ -2,8 +2,19 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
-const { incidentsCollection } = require('./firestore');
+const {
+    db,
+    incidentsCollection,
+    usersCollection
+} = require('./firestore');
+
 const { requireAuth } = require('./auth');
+
+const {
+    requireRole,
+    requireAdmin,
+    canAccessIncident
+} = require('./authorization');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -22,8 +33,13 @@ const validIncidentTypes = [
 // Middleware
 app.use(cors());
 app.use(express.json());
-// AI-assisted protection of all incident management endpoints.
-app.use('/api/incidents', requireAuth);
+
+// AI-assisted authentication and role-based authorization.
+// Require a verified identity and approved role.
+app.use('/api/incidents', requireAuth, requireRole);
+
+// Restrict administrative endpoints to approved administrators.
+app.use('/api/admin', requireAuth, requireRole, requireAdmin);
 
 // Welcome route
 app.get('/', (req, res) => {
@@ -45,14 +61,27 @@ app.get('/api/health', (req, res) => {
 // Retrieve incidents from persistent database storage
 app.get('/api/incidents', async (req, res) => {
     try {
-        const snapshot = await incidentsCollection
-            .orderBy('createdAt', 'asc')
-            .get();
 
-        const records = snapshot.docs.map(doc => ({
-            ...doc.data(),
-            id: doc.id
-        }));
+        // AI-assisted investigation-level access control.
+        // Administrators can view all incidents.
+        // Analysts can only view their assigned investigations.
+
+        const query = req.user.role === 'admin'
+            ? incidentsCollection
+            : incidentsCollection.where(
+                'assignedTo', '==', req.user.uid
+            );
+
+        const snapshot = await query.get();
+
+        const records = snapshot.docs
+            .map(doc => ({
+                ...doc.data(),
+                id: doc.id
+            }))
+            .sort((a, b) =>
+                a.createdAt.localeCompare(b.createdAt)
+            );
 
         res.status(200).json(records);
     } catch (error) {
@@ -89,6 +118,13 @@ app.post('/api/incidents', async (req, res) => {
             severity,
             status: 'Open',
             findings: '',
+
+            // AI-assisted investigation assignment.
+            assignedTo: req.user.role === 'analyst'
+                ? req.user.uid
+                : null,
+
+            createdBy: req.user.uid,
             createdAt: new Date().toISOString()
         };
 
@@ -104,74 +140,285 @@ app.post('/api/incidents', async (req, res) => {
 });
 
 // AI-assisted investigation status and findings updates
+
+// AI-assisted investigation updates and atomic authorization.
 app.patch('/api/incidents/:id', async (req, res) => {
     try {
         const docRef = incidentsCollection.doc(req.params.id);
-        const doc = await docRef.get();
-
-        if (!doc.exists) {
-            return res.status(404).json({
-                message: 'Incident not found'
-            });
-        }
-
         const { status, findings } = req.body || {};
 
-        const validStatuses = [
-            'Open', 'Investigating', 'Resolved'
-        ];
+        const result = await db.runTransaction(async transaction => {
+            const doc = await transaction.get(docRef);
 
-        const updates = {};
-
-        // Validate status when provided
-        if (status !== undefined) {
-            if (!validStatuses.includes(status)) {
-                return res.status(400).json({
-                    message: 'Invalid incident status'
-                });
+            if (!doc.exists) {
+                return {
+                    statusCode: 404,
+                    body: { message: 'Incident not found' }
+                };
             }
 
-            updates.status = status;
-        }
+            const incident = doc.data();
 
-        // Validate investigation findings when provided
-        if (findings !== undefined) {
-            if (
-                typeof findings !== 'string' ||
-                findings.length > 5000
-            ) {
-                return res.status(400).json({
-                    message: 'Investigation findings must be text and cannot exceed 5000 characters'
-                });
+            // Verify current investigation access.
+            if (!canAccessIncident(req.user, incident)) {
+                return {
+                    statusCode: 403,
+                    body: {
+                        message: 'Access denied: investigation not assigned to you'
+                    }
+                };
             }
 
-            updates.findings = findings.trim();
-        }
+            const updates = {};
 
-        // Reject requests without supported update fields
-        if (Object.keys(updates).length === 0) {
-            return res.status(400).json({
-                message: 'Provide a valid status or investigation findings'
-            });
-        }
+            if (status !== undefined) {
+                if (!['Open', 'Investigating', 'Resolved'].includes(status)) {
+                    return {
+                        statusCode: 400,
+                        body: { message: 'Invalid incident status' }
+                    };
+                }
 
-        // Record the most recent investigation update
-        updates.updatedAt = new Date().toISOString();
+                updates.status = status;
+            }
 
-        await docRef.update(updates);
+            if (findings !== undefined) {
+                if (
+                    typeof findings !== 'string' ||
+                    findings.length > 5000
+                ) {
+                    return {
+                        statusCode: 400,
+                        body: {
+                            message: 'Investigation findings must be text and cannot exceed 5000 characters'
+                        }
+                    };
+                }
 
-        // Retrieve the updated incident from Firestore
-        const updatedDoc = await docRef.get();
+                updates.findings = findings.trim();
+            }
 
-        res.status(200).json({
-            ...updatedDoc.data(),
-            id: updatedDoc.id
+            if (Object.keys(updates).length === 0) {
+                return {
+                    statusCode: 400,
+                    body: {
+                        message: 'Provide a valid status or investigation findings'
+                    }
+                };
+            }
+
+            updates.updatedAt = new Date().toISOString();
+
+            // Save only after authorization and validation.
+            transaction.update(docRef, updates);
+
+            return {
+                statusCode: 200,
+                body: {
+                    ...incident,
+                    ...updates,
+                    id: doc.id
+                }
+            };
         });
+
+        return res.status(result.statusCode).json(result.body);
 
     } catch (error) {
         console.error('Firestore update error:', error);
-        res.status(500).json({
+
+        return res.status(500).json({
             message: 'Failed to update incident'
+        });
+    }
+});
+
+
+// AI-assisted authenticated user profile endpoint.
+app.get('/api/me', requireAuth, requireRole, (req, res) => {
+    res.status(200).json({
+        uid: req.user.uid,
+        email: req.user.email || '',
+        role: req.user.role
+    });
+});
+
+// AI-assisted administrator user management.
+app.get('/api/admin/users', async (req, res) => {
+    try {
+        const snapshot = await usersCollection.get();
+
+        const users = snapshot.docs.map(doc => ({
+            uid: doc.id,
+            email: doc.data().email || '',
+            role: doc.data().role
+        }));
+
+        return res.status(200).json(users);
+
+    } catch (error) {
+        console.error('User retrieval error:', error);
+
+        return res.status(500).json({
+            message: 'Failed to retrieve users'
+        });
+    }
+});
+
+// AI-assisted administrator role management.
+app.patch('/api/admin/users/:uid', async (req, res) => {
+    const { role } = req.body || {};
+    const { uid } = req.params;
+
+    if (!['admin', 'analyst'].includes(role)) {
+        return res.status(400).json({
+            message: 'Invalid user role'
+        });
+    }
+
+    // Prevent administrators from changing their own role.
+    if (uid === req.user.uid) {
+        return res.status(403).json({
+            message: 'You cannot change your own role'
+        });
+    }
+
+    try {
+        const userRef = usersCollection.doc(uid);
+
+        const result = await db.runTransaction(async transaction => {
+            const adminDoc = await transaction.get(
+                usersCollection.doc(req.user.uid)
+            );
+
+            if (!adminDoc.exists || adminDoc.data().role !== 'admin') {
+                return {
+                    statusCode: 403,
+                    body: { message: 'Administrator access required' }
+                };
+            }
+
+            const userDoc = await transaction.get(userRef);
+
+            if (!userDoc.exists) {
+                return {
+                    statusCode: 404,
+                    body: { message: 'User not found' }
+                };
+            }
+
+            transaction.update(userRef, {
+                role,
+                updatedAt: new Date().toISOString(),
+                updatedBy: req.user.uid
+            });
+
+            return {
+                statusCode: 200,
+                body: {
+                    uid,
+                    email: userDoc.data().email || '',
+                    role
+                }
+            };
+        });
+
+        return res.status(result.statusCode).json(result.body);
+
+    } catch (error) {
+        console.error('Role update error:', error);
+
+        return res.status(500).json({
+            message: 'Failed to update user role'
+        });
+    }
+});
+
+
+// AI-assisted administrator investigation assignment.
+app.patch('/api/admin/incidents/:id/assignment', async (req, res) => {
+    const { assignedTo } = req.body || {};
+
+    if (
+        assignedTo !== null &&
+        (
+            typeof assignedTo !== 'string' ||
+            !assignedTo.trim() ||
+            assignedTo.includes('/')
+        )
+    ) {
+        return res.status(400).json({
+            message: 'Provide a valid analyst ID or null'
+        });
+    }
+
+    try {
+        const incidentRef = incidentsCollection.doc(req.params.id);
+
+        const result = await db.runTransaction(async transaction => {
+            const adminDoc = await transaction.get(
+                usersCollection.doc(req.user.uid)
+            );
+
+            if (!adminDoc.exists || adminDoc.data().role !== 'admin') {
+                return {
+                    statusCode: 403,
+                    body: { message: 'Administrator access required' }
+                };
+            }
+
+            const incidentDoc = await transaction.get(incidentRef);
+
+            if (!incidentDoc.exists) {
+                return {
+                    statusCode: 404,
+                    body: { message: 'Incident not found' }
+                };
+            }
+
+            if (assignedTo !== null) {
+                const analystDoc = await transaction.get(
+                    usersCollection.doc(assignedTo)
+                );
+
+                if (
+                    !analystDoc.exists ||
+                    analystDoc.data().role !== 'analyst'
+                ) {
+                    return {
+                        statusCode: 400,
+                        body: {
+                            message: 'Assignment requires an approved security analyst'
+                        }
+                    };
+                }
+            }
+
+            const updates = {
+                assignedTo,
+                assignedBy: req.user.uid,
+                updatedAt: new Date().toISOString()
+            };
+
+            transaction.update(incidentRef, updates);
+
+            return {
+                statusCode: 200,
+                body: {
+                    ...incidentDoc.data(),
+                    ...updates,
+                    id: incidentDoc.id
+                }
+            };
+        });
+
+        return res.status(result.statusCode).json(result.body);
+
+    } catch (error) {
+        console.error('Assignment error:', error);
+
+        return res.status(500).json({
+            message: 'Failed to update investigation assignment'
         });
     }
 });

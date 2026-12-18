@@ -15,7 +15,7 @@ USER node
 RUN npm ci --omit=dev
 
 # Copy the backend application and Firestore configuration.
-COPY --chown=node:node server.js firestore.js auth.js ./
+COPY --chown=node:node server.js firestore.js auth.js authorization.js ./
 # Document the port the Express server listens on by default.
 EXPOSE 8080
 
