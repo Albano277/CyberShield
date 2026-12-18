@@ -1,5 +1,7 @@
-
 import { useEffect, useState } from 'react'
+import { onAuthStateChanged, signOut } from 'firebase/auth'
+import { auth } from './firebase'
+import Login from './Login'
 import './App.css'
 
 const API_URL =
@@ -19,8 +21,26 @@ const incidentTypes = [
   'Other'
 ]
 
+// AI-assisted authenticated API requests.
+// Firebase ID tokens are included in protected requests.
+
 async function apiRequest(path, options = {}) {
-  const response = await fetch(`${API_URL}${path}`, options)
+  const user = auth.currentUser
+
+  if (!user) {
+    throw new Error('Authentication required. Please sign in.')
+  }
+
+  const token = await user.getIdToken()
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      ...options.headers,
+      Authorization: `Bearer ${token}`
+    }
+  })
+
   const data = await response.json()
 
   if (!response.ok) {
@@ -113,7 +133,7 @@ function FindingsEditor({ incident, onSave }) {
   )
 }
 
-function App() {
+function Dashboard({ user }) {
   const [incidents, setIncidents] = useState([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -144,7 +164,14 @@ function App() {
         setError('Unable to connect to the backend.')
       })
   }, [])
-
+  // AI-assisted secure logout and error handling
+  async function handleLogout() {
+    try {
+      await signOut(auth)
+    } catch {
+      setError('Unable to sign out. Please try again.')
+    }
+  }
   // Report a new incident
   async function reportIncident(event) {
     event.preventDefault()
@@ -256,6 +283,19 @@ function App() {
             ? 'Backend Connected'
             : 'Backend Disconnected'}
         </span>
+        <div className="session-controls">
+          <span className="session-email">
+            {user.email}
+          </span>
+
+          <button
+            type="button"
+            className="logout-button"
+            onClick={handleLogout}
+          >
+            Sign Out
+          </button>
+        </div>
       </header>
 
       <section className="stats-grid">
@@ -571,6 +611,64 @@ function App() {
 
     </main>
   )
+}
+
+// AI-assisted authentication state and session management.
+// The dashboard is mounted only when a user is authenticated.
+
+function App() {
+  const [user, setUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      currentUser => {
+        setUser(currentUser)
+        setAuthError('')
+        setAuthLoading(false)
+      },
+      () => {
+        setUser(null)
+        setAuthError('Unable to verify your session.')
+        setAuthLoading(false)
+      }
+    )
+
+    return unsubscribe
+  }, [])
+
+  if (authLoading) {
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <h1>CyberShield</h1>
+          <p role="status">Verifying your session...</p>
+        </section>
+      </main>
+    )
+  }
+
+  if (authError) {
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <h1>CyberShield</h1>
+          <p role="alert">{authError}</p>
+          <button onClick={() => window.location.reload()}>
+            Try Again
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  if (!user) {
+    return <Login />
+  }
+
+  return <Dashboard key={user.uid} user={user} />
 }
 
 export default App

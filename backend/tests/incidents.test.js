@@ -1,7 +1,18 @@
-
 // AI-generated test cases using ChatGPT for CyberShield.
 // Tests cover API functionality, input validation,
 // incident classification, retrieval, and status tracking.
+
+// AI-assisted token verification mock; no production authentication calls.
+jest.mock('firebase-admin/auth', () => ({
+    getAuth: () => ({
+        verifyIdToken: jest.fn(async token => {
+            if (token !== 'test-valid-token') {
+                throw new Error('Invalid test token');
+            }
+            return { uid: 'test-analyst', email: 'analyst@cybershield.example', role: 'analyst' };
+        })
+    })
+}));
 
 const request = require('supertest');
 const app = require('../server');
@@ -47,6 +58,7 @@ describe('CyberShield API', () => {
     test('Successfully reports a cybersecurity incident', async () => {
         const response = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(response.statusCode).toBe(201);
@@ -60,6 +72,7 @@ describe('CyberShield API', () => {
     test('Rejects incidents with missing required fields', async () => {
         const response = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send({});
 
         expect(response.statusCode).toBe(400);
@@ -71,6 +84,7 @@ describe('CyberShield API', () => {
     test('Rejects invalid severity classifications', async () => {
         const response = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send({
                 ...validIncident,
                 severity: 'Invalid'
@@ -83,6 +97,7 @@ describe('CyberShield API', () => {
     test('Rejects incidents with a missing incident type', async () => {
         const response = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send({
                 title: validIncident.title,
                 description: validIncident.description,
@@ -98,6 +113,7 @@ describe('CyberShield API', () => {
     test('Rejects invalid incident type classifications', async () => {
         const response = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send({
                 ...validIncident,
                 type: 'Invalid'
@@ -112,12 +128,14 @@ describe('CyberShield API', () => {
     test('Successfully retrieves reported incidents', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const response = await request(app)
-            .get('/api/incidents');
+            .get('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token');
 
         expect(response.statusCode).toBe(200);
         expect(Array.isArray(response.body)).toBe(true);
@@ -135,12 +153,14 @@ describe('CyberShield API', () => {
     test('Successfully updates investigation status', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ status: 'Investigating' });
 
         expect(response.statusCode).toBe(200);
@@ -151,12 +171,14 @@ describe('CyberShield API', () => {
     test('Rejects invalid investigation statuses', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ status: 'Invalid' });
 
         expect(response.statusCode).toBe(400);
@@ -168,6 +190,7 @@ describe('CyberShield API', () => {
     test('Returns an error for a nonexistent incident', async () => {
         const response = await request(app)
             .patch('/api/incidents/999999')
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ status: 'Resolved' });
 
         expect(response.statusCode).toBe(404);
@@ -179,6 +202,7 @@ describe('CyberShield API', () => {
     test('Initializes new incidents with empty investigation findings', async () => {
         const response = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(response.statusCode).toBe(201);
@@ -188,6 +212,7 @@ describe('CyberShield API', () => {
     test('Successfully saves investigation findings', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
@@ -196,6 +221,7 @@ describe('CyberShield API', () => {
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ findings });
 
         expect(response.statusCode).toBe(200);
@@ -207,12 +233,14 @@ describe('CyberShield API', () => {
     test('Successfully updates existing investigation findings', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const initial = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({
                 findings: 'Initial investigation completed.'
             });
@@ -221,6 +249,7 @@ describe('CyberShield API', () => {
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({
                 findings: 'Additional evidence reviewed and documented.'
             });
@@ -234,12 +263,14 @@ describe('CyberShield API', () => {
     test('Updates investigation status and findings simultaneously', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({
                 status: 'Investigating',
                 findings: 'Security logs are under review.'
@@ -255,6 +286,7 @@ describe('CyberShield API', () => {
     test('Persists investigation findings in Firestore', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
@@ -263,6 +295,7 @@ describe('CyberShield API', () => {
 
         const updated = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ findings });
 
         expect(updated.statusCode).toBe(200);
@@ -275,7 +308,8 @@ describe('CyberShield API', () => {
         expect(stored.data().findings).toBe(findings);
 
         const response = await request(app)
-            .get('/api/incidents');
+            .get('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token');
 
         expect(response.statusCode).toBe(200);
         expect(response.body).toEqual(
@@ -291,12 +325,14 @@ describe('CyberShield API', () => {
     test('Rejects non-text investigation findings', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ findings: 12345 });
 
         expect(response.statusCode).toBe(400);
@@ -308,12 +344,14 @@ describe('CyberShield API', () => {
     test('Rejects investigation findings exceeding 5000 characters', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ findings: 'a'.repeat(5001) });
 
         expect(response.statusCode).toBe(400);
@@ -325,12 +363,14 @@ describe('CyberShield API', () => {
     test('Rejects empty incident update requests', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({});
 
         expect(response.statusCode).toBe(400);
@@ -342,12 +382,14 @@ describe('CyberShield API', () => {
     test('Allows analysts to clear investigation findings', async () => {
         const created = await request(app)
             .post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token')
             .send(validIncident);
 
         expect(created.statusCode).toBe(201);
 
         const initial = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({
                 findings: 'Initial investigation notes.'
             });
@@ -356,9 +398,52 @@ describe('CyberShield API', () => {
 
         const response = await request(app)
             .patch(`/api/incidents/${created.body.id}`)
+            .set('Authorization', 'Bearer test-valid-token')
             .send({ findings: '' });
 
         expect(response.statusCode).toBe(200);
         expect(response.body.findings).toBe('');
+    });
+
+    // AI-assisted authentication boundary tests.
+    test('Rejects incident retrieval without authentication', async () => {
+        const response = await request(app).get('/api/incidents');
+        expect(response.statusCode).toBe(401);
+    });
+
+    test('Rejects malformed authorization headers', async () => {
+        const response = await request(app).get('/api/incidents')
+            .set('Authorization', 'Basic test-valid-token');
+        expect(response.statusCode).toBe(401);
+    });
+
+    test('Rejects invalid authentication tokens', async () => {
+        const response = await request(app).get('/api/incidents')
+            .set('Authorization', 'Bearer invalid-token');
+        expect(response.statusCode).toBe(401);
+    });
+
+    test('Rejects unauthorized incident creation', async () => {
+        const response = await request(app).post('/api/incidents').send(validIncident);
+        expect(response.statusCode).toBe(401);
+        expect((await incidentsCollection.get()).empty).toBe(true);
+    });
+
+    test('Rejects unauthorized incident modification', async () => {
+        const created = await request(app).post('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token').send(validIncident);
+        expect(created.statusCode).toBe(201);
+        const response = await request(app).patch(`/api/incidents/${created.body.id}`)
+            .send({ status: 'Resolved' });
+        expect(response.statusCode).toBe(401);
+        const stored = await incidentsCollection.doc(created.body.id).get();
+        expect(stored.data().status).toBe('Open');
+    });
+
+    test('Allows incident retrieval with a verified test identity', async () => {
+        const response = await request(app).get('/api/incidents')
+            .set('Authorization', 'Bearer test-valid-token');
+        expect(response.statusCode).toBe(200);
+        expect(Array.isArray(response.body)).toBe(true);
     });
 });

@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const { incidentsCollection } = require('./firestore');
+const { requireAuth } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -21,6 +22,8 @@ const validIncidentTypes = [
 // Middleware
 app.use(cors());
 app.use(express.json());
+// AI-assisted protection of all incident management endpoints.
+app.use('/api/incidents', requireAuth);
 
 // Welcome route
 app.get('/', (req, res) => {

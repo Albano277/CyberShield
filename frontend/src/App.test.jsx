@@ -1,4 +1,3 @@
-
 // AI-generated frontend test cases using ChatGPT.
 // Tests verify CyberShield's interface, incident reporting,
 // classification, validation, dashboard statistics,
@@ -8,6 +7,32 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
+// AI-assisted Firebase authentication mocks for isolated frontend testing.
+const { mockUser, mockAuth } = vi.hoisted(() => {
+  const mockUser = {
+    uid: 'test-analyst',
+    email: 'analyst@cybershield.example',
+    getIdToken: vi.fn().mockResolvedValue('test-token'),
+  }
+
+  return {
+    mockUser,
+    mockAuth: { currentUser: mockUser },
+  }
+})
+
+vi.mock('./firebase', () => ({
+  auth: mockAuth,
+}))
+
+vi.mock('firebase/auth', () => ({
+  onAuthStateChanged: vi.fn((auth, callback) => {
+    callback(auth.currentUser)
+    return () => {}
+  }),
+  signInWithEmailAndPassword: vi.fn(),
+  signOut: vi.fn(),
+}))
 
 const sampleIncident = {
   id: 1,
@@ -814,5 +839,79 @@ describe('CyberShield Frontend', () => {
     expect(
       screen.getByText('8 / 5000 characters')
     ).toBeInTheDocument()
+  })
+})
+// AI-assisted authentication and protected API tests.
+describe('CyberShield Authentication', () => {
+  beforeEach(() => {
+    mockAuth.currentUser = mockUser
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => mockResponse([]))
+    )
+  })
+
+  test('Displays login for unauthenticated users', async () => {
+    mockAuth.currentUser = null
+
+    render(<App />)
+
+    expect(
+      await screen.findByLabelText('Email Address')
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByLabelText('Password')
+    ).toBeInTheDocument()
+  })
+
+  test('Prevents unauthenticated dashboard access', async () => {
+    mockAuth.currentUser = null
+
+    render(<App />)
+
+    await screen.findByLabelText('Email Address')
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Report a Cybersecurity Incident',
+      })
+    ).not.toBeInTheDocument()
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test('Displays authenticated user identity', async () => {
+    render(<App />)
+
+    expect(
+      await screen.findByText(mockUser.email)
+    ).toBeInTheDocument()
+  })
+
+  test('Displays sign-out controls for authenticated users', async () => {
+    render(<App />)
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Sign Out',
+      })
+    ).toBeInTheDocument()
+  })
+
+  test('Includes authentication token in API requests', async () => {
+    render(<App />)
+
+    await screen.findByText('Backend Connected')
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/incidents'),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer test-token',
+        }),
+      })
+    )
   })
 })
