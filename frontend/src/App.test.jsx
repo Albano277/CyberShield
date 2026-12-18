@@ -1,4 +1,3 @@
-
 // AI-generated frontend test cases using ChatGPT.
 // Tests verify CyberShield's interface, incident reporting,
 // classification, validation, dashboard statistics,
@@ -8,6 +7,32 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
+// AI-assisted Firebase authentication mocks for isolated frontend testing.
+const { mockUser, mockAuth } = vi.hoisted(() => {
+  const mockUser = {
+    uid: 'test-analyst',
+    email: 'analyst@cybershield.example',
+    getIdToken: vi.fn().mockResolvedValue('test-token'),
+  }
+
+  return {
+    mockUser,
+    mockAuth: { currentUser: mockUser },
+  }
+})
+
+vi.mock('./firebase', () => ({
+  auth: mockAuth,
+}))
+
+vi.mock('firebase/auth', () => ({
+  onAuthStateChanged: vi.fn((auth, callback) => {
+    callback(auth.currentUser)
+    return () => {}
+  }),
+  signInWithEmailAndPassword: vi.fn(),
+  signOut: vi.fn(),
+}))
 
 const sampleIncident = {
   id: 1,
@@ -26,16 +51,31 @@ function mockResponse(data, ok = true) {
   })
 }
 
+// AI-assisted role-aware test adapter. Preserve existing queued incident responses.
+function renderWithRole(role = 'analyst', profileError = false) {
+  const incidentFetch = fetch
+  const routedFetch = vi.fn((url, options) => {
+    if (url.endsWith('/api/me')) {
+      return profileError
+        ? mockResponse({ message: 'Access denied: approved user role required' }, false)
+        : mockResponse({ uid: mockUser.uid, email: mockUser.email, role })
+    }
+    return incidentFetch(url, options)
+  })
+  vi.stubGlobal('fetch', routedFetch)
+  return render(<App />)
+}
+
 describe('CyberShield Frontend', () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(() => mockResponse([]))
-    )
+    mockAuth.currentUser = mockUser
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => mockResponse([])))
   })
 
-  test('Renders the CyberShield dashboard', async () => {
-    render(<App />)
+   test('Renders the CyberShield dashboard', async () => {
+    renderWithRole()
+
+    await screen.findByText('Backend Connected')
 
     expect(
       screen.getByRole('heading', { name: 'CyberShield' })
@@ -46,12 +86,10 @@ describe('CyberShield Frontend', () => {
         name: 'Report a Cybersecurity Incident',
       })
     ).toBeInTheDocument()
-
-    await screen.findByText('Backend Connected')
   })
 
   test('Displays successful backend connection', async () => {
-    render(<App />)
+    renderWithRole()
 
     expect(
       await screen.findByText('Backend Connected')
@@ -63,7 +101,7 @@ describe('CyberShield Frontend', () => {
       mockResponse([sampleIncident])
     )
 
-    render(<App />)
+    renderWithRole()
 
     expect(
       await screen.findByText(sampleIncident.title)
@@ -88,7 +126,7 @@ describe('CyberShield Frontend', () => {
         mockResponse(sampleIncident)
       )
 
-    render(<App />)
+    renderWithRole()
 
     await screen.findByText('Backend Connected')
 
@@ -150,7 +188,7 @@ describe('CyberShield Frontend', () => {
   test('Enforces required incident form fields', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    renderWithRole()
 
     await screen.findByText('Backend Connected')
 
@@ -172,12 +210,12 @@ describe('CyberShield Frontend', () => {
       })
     )
 
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   // AI-assisted incident classification tests.
   test('Displays all supported incident type options', async () => {
-    render(<App />)
+    renderWithRole()
 
     await screen.findByText('Backend Connected')
 
@@ -209,7 +247,7 @@ describe('CyberShield Frontend', () => {
   test('Prevents submission without an incident type', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    renderWithRole()
 
     await screen.findByText('Backend Connected')
 
@@ -233,7 +271,7 @@ describe('CyberShield Frontend', () => {
       screen.getByLabelText('Incident Type')
     ).toBeInvalid()
 
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   test('Displays older incidents as Unclassified', async () => {
@@ -244,7 +282,7 @@ describe('CyberShield Frontend', () => {
       mockResponse([legacyIncident])
     )
 
-    render(<App />)
+    renderWithRole()
 
     expect(
       await screen.findByText('Unclassified')
@@ -265,7 +303,7 @@ describe('CyberShield Frontend', () => {
         })
       )
 
-    render(<App />)
+    renderWithRole()
 
     const statusSelect = await screen.findByLabelText(
       'Status for incident 1'
@@ -312,7 +350,7 @@ describe('CyberShield Frontend', () => {
       ])
     )
 
-    render(<App />)
+    renderWithRole()
 
     await screen.findByText('Backend Connected')
 
@@ -339,7 +377,7 @@ describe('CyberShield Frontend', () => {
       new Error('Network error')
     )
 
-    render(<App />)
+    renderWithRole()
 
     expect(
       await screen.findByRole('alert')
@@ -360,7 +398,7 @@ describe('CyberShield Frontend', () => {
       mockResponse([sampleIncident])
     )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -412,7 +450,7 @@ describe('CyberShield Frontend', () => {
       mockResponse([sampleIncident])
     )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -448,7 +486,7 @@ describe('CyberShield Frontend', () => {
       mockResponse([sampleIncident, secondIncident])
     )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -489,7 +527,7 @@ describe('CyberShield Frontend', () => {
         })
       )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -528,7 +566,7 @@ describe('CyberShield Frontend', () => {
       ])
     )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -557,7 +595,7 @@ describe('CyberShield Frontend', () => {
         })
       )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -632,7 +670,7 @@ describe('CyberShield Frontend', () => {
         })
       )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -687,7 +725,7 @@ describe('CyberShield Frontend', () => {
         }, false)
       )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -745,7 +783,7 @@ describe('CyberShield Frontend', () => {
       ])
     )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -778,7 +816,7 @@ describe('CyberShield Frontend', () => {
       screen.getByLabelText('Investigation Notes')
     ).toHaveValue('')
 
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   test('Enforces findings character limit and updates character counter', async () => {
@@ -788,7 +826,7 @@ describe('CyberShield Frontend', () => {
       mockResponse([sampleIncident])
     )
 
-    render(<App />)
+    renderWithRole()
 
     await user.click(
       await screen.findByRole('button', {
@@ -814,5 +852,142 @@ describe('CyberShield Frontend', () => {
     expect(
       screen.getByText('8 / 5000 characters')
     ).toBeInTheDocument()
+  })
+})
+// AI-assisted authentication and protected API tests.
+describe('CyberShield Authentication', () => {
+  beforeEach(() => {
+    mockAuth.currentUser = mockUser
+
+    mockAuth.currentUser = mockUser
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => mockResponse([])))
+  })
+
+  test('Displays login for unauthenticated users', async () => {
+    mockAuth.currentUser = null
+
+    renderWithRole()
+
+    expect(
+      await screen.findByLabelText('Email Address')
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByLabelText('Password')
+    ).toBeInTheDocument()
+  })
+
+  test('Prevents unauthenticated dashboard access', async () => {
+    mockAuth.currentUser = null
+
+    renderWithRole()
+
+    await screen.findByLabelText('Email Address')
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Report a Cybersecurity Incident',
+      })
+    ).not.toBeInTheDocument()
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test('Displays authenticated user identity', async () => {
+    renderWithRole()
+
+    expect(
+      await screen.findByText(mockUser.email)
+    ).toBeInTheDocument()
+  })
+
+   test('Displays sign-out controls for authenticated users', async () => {
+    renderWithRole()
+
+    await screen.findByText('Backend Connected')
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Sign Out',
+      })
+    ).toBeInTheDocument()
+  })
+
+  test('Includes authentication token in API requests', async () => {
+    renderWithRole()
+
+    await screen.findByText('Backend Connected')
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/incidents'),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer test-token',
+        }),
+      })
+    )
+  })
+})
+
+// AI-assisted RBAC interface tests using isolated API responses.
+describe('CyberShield Role-Based Access Control', () => {
+  beforeEach(() => {
+    mockAuth.currentUser = mockUser
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => mockResponse([])))
+  })
+
+  const analyst = { uid: 'other-analyst', email: 'other@cybershield.example', role: 'analyst' }
+  function adminSession() {
+    fetch.mockImplementation((url, options) => {
+      if (url.endsWith('/assignment')) return mockResponse({ ...sampleIncident, assignedTo: analyst.uid })
+      if (url.endsWith('/api/admin/users/' + analyst.uid)) return mockResponse({ ...analyst, role: 'admin' })
+      if (url.endsWith('/api/admin/users')) return mockResponse([{ uid: mockUser.uid, email: mockUser.email, role: 'admin' }, analyst])
+      return mockResponse([sampleIncident])
+    })
+    renderWithRole('admin')
+  }
+
+  test('Displays analyst role without administrator controls', async () => {
+    renderWithRole()
+    await screen.findByText('Backend Connected')
+    expect(screen.getByText('Security Analyst')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'User Management' })).not.toBeInTheDocument()
+    expect(fetch.mock.calls.some(([url]) => url.includes('/api/admin/'))).toBe(false)
+  })
+
+  test('Hides investigation assignment controls from analysts', async () => {
+    fetch.mockImplementationOnce(() => mockResponse([sampleIncident]))
+    renderWithRole()
+    await userEvent.click(await screen.findByRole('button', { name: 'View details for incident 1' }))
+    expect(screen.queryByLabelText('Assigned Analyst')).not.toBeInTheDocument()
+  })
+
+  test('Denies dashboard access to unapproved users', async () => {
+    renderWithRole('analyst', true)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Access denied')
+    expect(screen.queryByRole('heading', { name: 'Incident Management' })).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  test('Displays administrator management and prevents self-role changes', async () => {
+    adminSession()
+    expect(await screen.findByRole('heading', { name: 'User Management' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Role for ' + mockUser.email)).toBeDisabled()
+  })
+
+  test('Allows administrators to update approved user roles', async () => {
+    adminSession()
+    await userEvent.selectOptions(await screen.findByLabelText('Role for ' + analyst.email), 'admin')
+    expect(await screen.findByText('User role updated successfully.')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/admin/users/' + analyst.uid), expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ role: 'admin' }) }))
+  })
+
+  test('Allows administrators to assign investigations', async () => {
+    adminSession()
+    await screen.findByLabelText('Role for ' + analyst.email)
+    await userEvent.click(await screen.findByRole('button', { name: 'View details for incident 1' }))
+    await userEvent.selectOptions(screen.getByLabelText('Assigned Analyst'), analyst.uid)
+    expect(await screen.findByText('Investigation assignment updated successfully.')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/admin/incidents/1/assignment'), expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ assignedTo: analyst.uid }) }))
   })
 })
