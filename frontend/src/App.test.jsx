@@ -991,3 +991,100 @@ describe('CyberShield Role-Based Access Control', () => {
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/admin/incidents/1/assignment'), expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ assignedTo: analyst.uid }) }))
   })
 })
+
+// AI-assisted incident filtering tests for CS-5 acceptance criteria.
+describe('CyberShield Incident Filtering', () => {
+  const records = [
+    { ...sampleIncident, assignedTo: mockUser.uid },
+    { ...sampleIncident, id: 2, title: 'Phishing Investigation', type: 'Phishing', severity: 'High', status: 'Resolved', assignedTo: mockUser.uid },
+    { ...sampleIncident, id: 3, title: 'Malware Investigation', type: 'Malware', severity: 'Low', status: 'Open', assignedTo: mockUser.uid },
+    { ...sampleIncident, id: 4, title: 'Legacy Investigation', type: undefined, severity: 'Medium', status: 'Investigating', assignedTo: mockUser.uid },
+  ]
+
+  beforeEach(() => {
+    mockAuth.currentUser = mockUser
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => mockResponse(records)))
+  })
+
+  async function startFiltering() {
+    renderWithRole()
+    await screen.findByText('Backend Connected')
+    return userEvent.setup()
+  }
+
+  function expectVisibleIncidents(ids) {
+    for (const incident of records) {
+      const button = screen.queryByRole('button', { name: `View details for incident ${incident.id}` })
+      if (ids.includes(incident.id)) expect(button).toBeInTheDocument()
+      else expect(button).not.toBeInTheDocument()
+    }
+  }
+
+  test('Filters incidents by severity', async () => {
+    const user = await startFiltering()
+    await user.selectOptions(screen.getByLabelText('Filter by Severity'), 'High')
+    expectVisibleIncidents([1, 2])
+  })
+
+  test('Filters incidents by investigation status', async () => {
+    const user = await startFiltering()
+    await user.selectOptions(screen.getByLabelText('Filter by Status'), 'Open')
+    expectVisibleIncidents([1, 3])
+  })
+
+  test('Filters incidents by incident type', async () => {
+    const user = await startFiltering()
+    await user.selectOptions(screen.getByLabelText('Filter by Incident Type'), 'Phishing')
+    expectVisibleIncidents([2])
+  })
+
+  test('Applies multiple incident filters simultaneously', async () => {
+    const user = await startFiltering()
+    await user.selectOptions(screen.getByLabelText('Filter by Severity'), 'High')
+    await user.selectOptions(screen.getByLabelText('Filter by Status'), 'Resolved')
+    await user.selectOptions(screen.getByLabelText('Filter by Incident Type'), 'Phishing')
+    expectVisibleIncidents([2])
+    expect(screen.getByText('Showing 1 of 4 authorized incidents.')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Filter by Incident Type'), 'Malware')
+    expectVisibleIncidents([])
+  })
+
+  test('Clears all filters and restores authorized incidents', async () => {
+    const user = await startFiltering()
+    await user.selectOptions(screen.getByLabelText('Filter by Severity'), 'High')
+    await user.selectOptions(screen.getByLabelText('Filter by Status'), 'Resolved')
+    await user.selectOptions(screen.getByLabelText('Filter by Incident Type'), 'Phishing')
+    await user.click(screen.getByRole('button', { name: 'Clear Filters' }))
+    expectVisibleIncidents([1, 2, 3, 4])
+    for (const label of ['Filter by Severity', 'Filter by Status', 'Filter by Incident Type']) {
+      expect(screen.getByLabelText(label)).toHaveValue('')
+    }
+  })
+
+  test('Displays a message when no incidents match', async () => {
+    const user = await startFiltering()
+    await user.selectOptions(screen.getByLabelText('Filter by Severity'), 'Critical')
+    expectVisibleIncidents([])
+    expect(screen.getByText('No incidents match the selected filters.')).toBeInTheDocument()
+  })
+
+  test('Filtering does not mutate records or send API updates', async () => {
+    const original = JSON.stringify(records)
+    const user = await startFiltering()
+    const requestCount = fetch.mock.calls.length
+    await user.selectOptions(screen.getByLabelText('Filter by Severity'), 'Low')
+    expectVisibleIncidents([3])
+    const totalCard = screen.getByRole('heading', { name: 'Total Incidents' }).closest('article')
+    expect(within(totalCard).getByText('4')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear Filters' }))
+    expectVisibleIncidents([1, 2, 3, 4])
+    expect(fetch).toHaveBeenCalledTimes(requestCount)
+    expect(JSON.stringify(records)).toBe(original)
+  })
+
+  test('Filters older incidents classified as Unclassified', async () => {
+    const user = await startFiltering()
+    await user.selectOptions(screen.getByLabelText('Filter by Incident Type'), 'Unclassified')
+    expectVisibleIncidents([4])
+  })
+})

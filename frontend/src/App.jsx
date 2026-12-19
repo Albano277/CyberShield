@@ -194,6 +194,25 @@ function Dashboard({ user, role }) {
   // AI-assisted individual incident selection
   const [selectedIncidentId, setSelectedIncidentId] = useState(null)
 
+  // AI-assisted client-side filtering of backend-authorized incidents.
+  const [severityFilter, setSeverityFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
+
+  const filtersActive = Boolean(severityFilter || statusFilter || typeFilter)
+  const filteredIncidents = incidents.filter(incident =>
+    (!severityFilter || incident.severity === severityFilter) &&
+    (!statusFilter || incident.status === statusFilter) &&
+    (!typeFilter || (incident.type || 'Unclassified') === typeFilter)
+  )
+
+  function clearFilters() {
+    setSeverityFilter('')
+    setStatusFilter('')
+    setTypeFilter('')
+  }
+
+  // Keep an open investigation available to avoid discarding unsaved notes.
   const selectedIncident = incidents.find(
     incident => incident.id === selectedIncidentId
   )
@@ -503,7 +522,44 @@ function Dashboard({ user, role }) {
 
         <p>Monitor incidents and investigation progress.</p>
 
-        {incidents.length === 0 ? (
+        {/* AI-assisted accessible incident filtering controls */}
+        <div className="details-grid" role="group" aria-label="Incident filters">
+          <div className="detail-item">
+            <label htmlFor="filter-severity">Filter by Severity</label>
+            <select id="filter-severity" value={severityFilter}
+              onChange={e => setSeverityFilter(e.target.value)}>
+              <option value="">All severities</option>
+              {severities.map(level => <option key={level}>{level}</option>)}
+            </select>
+          </div>
+          <div className="detail-item">
+            <label htmlFor="filter-status">Filter by Status</label>
+            <select id="filter-status" value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value)}>
+              <option value="">All statuses</option>
+              {statuses.map(status => <option key={status}>{status}</option>)}
+            </select>
+          </div>
+          <div className="detail-item">
+            <label htmlFor="filter-type">Filter by Incident Type</label>
+            <select id="filter-type" value={typeFilter}
+              onChange={e => setTypeFilter(e.target.value)}>
+              <option value="">All incident types</option>
+              {[...incidentTypes, 'Unclassified'].map(item =>
+                <option key={item}>{item}</option>)}
+            </select>
+          </div>
+          <div className="detail-item">
+            <button type="button" onClick={clearFilters} disabled={!filtersActive}>
+              Clear Filters
+            </button>
+          </div>
+        </div>
+        <p aria-live="polite">Showing {filteredIncidents.length} of {incidents.length} authorized incidents.</p>
+
+        {filteredIncidents.length === 0 && filtersActive ? (
+          <p className="empty-state">No incidents match the selected filters.</p>
+        ) : incidents.length === 0 ? (
           <p className="empty-state">
             No incidents reported yet.
           </p>
@@ -524,7 +580,7 @@ function Dashboard({ user, role }) {
               </thead>
 
               <tbody>
-                {incidents.map(incident => (
+                {filteredIncidents.map(incident => (
                   <tr key={incident.id}>
 
                     <td>#{incident.id}</td>
