@@ -1,0 +1,10 @@
+# Allow only files required for the backend build.
+**
+!Dockerfile
+!backend/
+!backend/package.json
+!backend/package-lock.json
+!backend/server.js
+!backend/firestore.js
+!backend/auth.js
+!backend/authorization.js
