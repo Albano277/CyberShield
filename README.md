@@ -1,201 +1,223 @@
-# CyberShield
+﻿# CyberShield
+
+Cybersecurity incident management platform | CMP2600 - Modern Technologies | American International College
 
 ## Project Overview
 
-CyberShield is a cloud-based cybersecurity incident management platform designed for cybersecurity students, entry-level security analysts, and small IT security teams.
+CyberShield provides cybersecurity students, entry-level analysts, and small security teams with a centralized environment for reporting, classifying, tracking, and investigating simulated cybersecurity incidents. It demonstrates secure application development, cloud infrastructure, automated testing, DevSecOps, and Agile project management.
 
-The application aims to provide a centralized environment for reporting, classifying, tracking, and investigating cybersecurity incidents while incorporating modern software development practices and security controls.
+**Final implementation status (December 18, 2026):** Core MVP functionality and planned priority enhancements are implemented and deployed. The final Docker integration pipeline #47 succeeded, with 77 passing automated tests (37 backend and 40 frontend). MITRE ATT&CK mapping and advanced analytics are deferred.
 
-This project is being developed from scratch as part of CMP2600 - Modern Technologies at American International College.
+## Live Application and Usage
 
-## Project Status
+- [Live CyberShield](https://cybershield-frontend-673868771437.us-central1.run.app)
+- [Backend health](https://cybershield-backend-673868771437.us-central1.run.app/api/health)
 
-CyberShield has successfully completed its Sprint 1 MVP milestone and is currently undergoing Sprint 2 development.
+An approved Firebase email/password account and matching Firestore user role are required. Contact the project author privately for authorized demonstration access. Passwords are not published in this repository. Use synthetic incident data only.
 
-As of December 14, 2026, the Node.js and Express backend, React frontend dashboard, incident management API, Docker containerization, and Google Cloud Run deployment have been successfully implemented.
+1. Sign in with an approved account.
+2. Enter an incident title, description, incident type and severity (Low, Medium, High or Critical), then select Report Incident.
+3. Review dashboard counts and saved incidents. Select View Details to inspect an individual record.
+4. Update investigation status (Open, Investigating or Resolved) and save investigation findings (up to 5,000 characters).
+5. Combine severity, status and type filters. Clear Filters restores all authorized records. Older records without a type appear as Unclassified. Filtering does not change stored records or dashboard totals.
+6. Administrators can manage user roles and assign investigations. Analysts can view and update only assigned incidents; new analyst reports are self-assigned. Administrators can see all incidents, including unassigned records.
+7. Sign out when finished.
 
-During Sprint 2, automated backend testing was implemented using Jest and Supertest, while automated frontend testing was implemented using Vitest and React Testing Library. All 16 automated tests passed locally.
+## Technology Stack and Architecture
 
-A GitHub Actions CI/CD pipeline has been successfully implemented, incorporating automated testing, Docker build verification, and automated deployment to Google Cloud Run.
-
-Secure, keyless cloud authentication was configured using Google Cloud Workload Identity Federation and a dedicated deployment service account. Automated deployment is restricted to the main branch following successful testing and build verification.
-
-The complete CI/CD pipeline successfully executed in 1 minute and 36 seconds. Post-deployment verification confirmed frontend and backend connectivity, incident reporting, investigation status updates, and dashboard functionality.
-
-On December 15, 2026, Google Cloud Firestore replaced in-memory incident storage. Incident creation, retrieval, and status updates were verified against the production database. The original incident retained its ID, timestamp, severity, and investigation status after a new Cloud Run backend revision received 100% of traffic. The Firestore Emulator was integrated into automated testing and CI/CD. Pull requests #11 and #12 completed the integration and resolved a container startup failure. User authentication, role-based authorization, and deployment rollback verification remain pending.
-
-## Planned Features
-
-### Incident Management
-- Cybersecurity incident reporting
-- Severity classification: Low, Medium, High, and Critical
-- Viewing saved incident records
-- Investigation status tracking
-- Incident filtering
-
-### Security and Investigation
-- User authentication
-- Role-based access control (RBAC)
-- Investigation-level access restrictions
-- MITRE ATT&CK tactics and techniques mapping
-
-### Dashboard and Analytics
-- Incident statistics overview
-- Incident severity and status visualization
-
-## Technology Stack
-
-| Component | Technology |
+| Layer | Technology |
 |---|---|
-| Frontend | React and Vite |
-| Backend | Node.js and Express |
-| Database | Google Cloud Firestore (persistent incident storage) |
-| Local Database Testing | Firebase Firestore Emulator (isolated database testing) |
-| Containerization | Docker and Docker Compose (local configuration complete) |
-| Cloud Deployment | Google Cloud Run |
-| CI/CD Automation | GitHub Actions |
-| Version Control | Git and GitHub |
-| Project Management | Jira |
-| Project Documentation | Confluence |
-| AI Development Tools | GitHub Copilot and ChatGPT |
+| Frontend | React, Vite, Firebase Authentication |
+| Backend | Node.js 22, Express, Firebase Admin SDK |
+| Persistence | Google Cloud Firestore |
+| Testing | Jest, Supertest, Vitest, React Testing Library, Firestore Emulator |
+| Containers | Docker, Compose, unprivileged Nginx |
+| Cloud | Google Cloud Run, Artifact Registry, Cloud Build, Cloud Logging and Monitoring |
+| Automation | GitHub Actions, Workload Identity Federation |
+| Project management | Git/GitHub, Jira, Confluence |
+| AI assistance | ChatGPT, GitHub Copilot |
 
-### Automated Testing
-
-- Jest — Backend automated testing.
-- Supertest — Express API endpoint and integration testing.
-- Vitest — Frontend automated testing.
-- React Testing Library — React component and user interaction testing.
-- Testing Library User Event — Simulated user interactions.
-- jest-dom — DOM assertions and interface validation.
-- jsdom — Simulated browser environment for frontend testing.
-### Automated Testing Procedures
-
-CyberShield uses automated backend and frontend tests to verify core functionality and identify regressions.
-
-#### Backend Testing
-
-From the repository root, with Java 21 and Node.js 22 installed:
-
-```powershell
-npm.cmd --prefix backend ci
-npx.cmd --yes firebase-tools@15.40.0 emulators:exec --only firestore --project demo-cybershield "npm --prefix backend test"
+```text
+Browser -> React/Nginx (Cloud Run frontend)
+   |-- Firebase Authentication (email/password, ID token)
+   +-- HTTPS + Bearer token -> Express API (Cloud Run backend)
+                               |-- Verify Firebase ID token
+                               |-- Check Firestore role and assignment
+                               +-- Firestore: incidents and users
+GitHub Actions -> tests -> Docker builds -> Artifact Registry -> Cloud Run
 ```
 
-The emulator uses port 8081. GitHub Actions explicitly sets `FIRESTORE_EMULATOR_HOST=127.0.0.1:8081`. The test suite uses an isolated demo project and must never target production data.
+The browser calls the backend directly using the build-time `VITE_API_URL`. Firebase ID tokens are verified by the backend. Firestore user documents keyed by Firebase UID determine approved roles. Direct client database access is denied by Firestore rules; the backend uses its runtime service account. Incident records persist independently of container revisions. Records include title, description, type, severity, status, findings, creation timestamp and assignment metadata where applicable.
 
-Jest and Supertest verify API health, incident reporting, severity classification, input validation, incident retrieval, investigation status updates, and error handling.
+### API overview
 
-#### Frontend Testing
+| Method and path | Purpose | Access |
+|---|---|---|
+| GET /api/health | Service health | Public |
+| GET /api/me | Current user profile | Approved user |
+| GET /api/incidents | List authorized incidents | Approved user |
+| POST /api/incidents | Report incident | Approved user |
+| PATCH /api/incidents/:id | Update status/findings | Admin or assigned analyst |
+| GET /api/admin/users | List users | Admin |
+| PATCH /api/admin/users/:uid | Change role | Admin (not own role) |
+| PATCH /api/admin/incidents/:id/assignment | Assign/unassign incident | Admin |
 
-```bash
-cd frontend
-npm ci
-npm test
-```
+Missing or invalid authentication returns HTTP 401; insufficient permissions return HTTP 403. Input validation and generic error handling are implemented.
 
-Vitest and React Testing Library verify dashboard rendering, incident submission, required fields, incident retrieval, status updates, dashboard statistics, and connection errors.
-
-#### Automated Testing Results — December 14, 2026
-
-| Test Suite | Passed | Failed |
-|---|---:|---:|
-| Backend | 8 | 0 |
-| Frontend | 8 | 0 |
-| Total | 16 | 0 |
-
-All 16 automated tests passed locally and through GitHub Actions. The frontend production build and Docker build verification were also successful.
-
-Frontend tests use mocked API responses to avoid modifying production incident data. Automated testing is triggered by pushes and pull requests through GitHub Actions.
-
-Cloud deployment occurs only after successful automated testing and Docker build verification on the main branch.
-
-On December 15, the backend test job successfully ran with the Firestore Emulator. The frontend suite again reported eight passing tests, and Docker build verification and automated deployment succeeded.
-
-
-## Development Roadmap
-
-### Sprint 1 — MVP Development
-December 7–13, 2026
-
-- [x] Implement core incident reporting and severity classification.
-- [x] Implement basic incident retrieval and display.
-- [x] Implement investigation status tracking.
-- [x] Configure Docker and Docker Compose.
-- [x] Deploy frontend and backend to Google Cloud Run.
-- [x] Perform manual application and input validation testing.
-- [ ] Configure automated testing — deferred to Sprint 2.
-- [ ] Integrate Firestore persistent storage and Firestore Emulator — deferred to Sprint 2.
-
-### Sprint 2 — Production Ready
-December 14–16, 2026
-
-- [x] Plan and activate Sprint 2 in Jira.
-- [x] Verify existing Google Cloud Run deployment.
-- [x] Configure Jest and Supertest for backend testing.
-- [x] Configure Vitest and React Testing Library for frontend testing.
-- [x] Successfully execute eight backend automated tests.
-- [x] Successfully execute eight frontend automated tests.
-- [x] Verify frontend production build.
-- [x] Verify Docker build and application connectivity.
-- [x] Configure GitHub Actions automated testing.
-- [x] Configure secure cloud authentication using Workload Identity Federation.
-- [x] Implement automated deployment to Google Cloud Run.
-- [x] Successfully verify the complete CI/CD pipeline.
-- [x] Perform post-deployment application testing.
-- [x] Integrate Firestore persistent storage and Firestore Emulator.
-- [x] Verify persistent data across backend redeployment.
-- [x] Resolve Docker startup failure following Firestore integration.
-- [ ] Implement deployment failure handling and rollback.
-- [ ] Configure cloud monitoring and logging.
-- [ ] Complete Sprint 2 review and retrospective.
-
-
-### Sprint 3 - Feature Implementation
-December 17-20, 2026
-
-- Implement incident filtering.
-- Implement user authentication.
-- Implement role-based access control.
-- Integrate MITRE ATT&CK mapping.
-- Develop dashboard analytics.
-- Improve application reliability, security, and user experience.
-- Finalize testing and project documentation.
-
-## Planned Repository Structure
+## Repository Structure
 
 ```text
 CyberShield/
-├── frontend/
-│   ├── Dockerfile
-│   ├── .dockerignore
-│   └── cloudbuild.yaml
-├── backend/
-│   ├── Dockerfile
-│   ├── .dockerignore
-│   ├── server.js
-│   ├── firestore.js
-│   └── tests/
-├── docs/
-├── .github/
-│   └── workflows/
-│       └── ci-cd.yml
-├── firebase.json
-├── .firebaserc
-├── compose.yaml
-├── .gitignore
-└── README.md
+  .github/workflows/ci-cd.yml
+  backend/
+    Dockerfile, .dockerignore
+    server.js, firestore.js, auth.js, authorization.js
+    tests/incidents.test.js
+    package.json, package-lock.json
+  frontend/
+    Dockerfile, .dockerignore, cloudbuild.yaml
+    src/App.jsx, App.css, App.test.jsx, Login.jsx, firebase.js
+    package.json, package-lock.json
+  docs/
+  Dockerfile
+  .dockerignore
+  compose.yaml
+  firebase.json
+  .firebaserc
+  .gitignore
+  README.md
 ```
 
-## Development Workflow
+## Setup and Installation
 
-CyberShield will follow professional software development practices, including:
+Prerequisites: Git, Node.js 22/npm, Java 21 for emulator testing, Docker Engine and Compose v2. Windows examples use `npm.cmd` to avoid PowerShell execution policy issues; on macOS/Linux use `npm`, `npx` and `curl` instead.
 
-- Feature branches for major development tasks.
-- Frequent and descriptive Git commits.
-- Pull requests and code review before merging into main.
-- Automated testing and deployment.
-- Agile sprint planning and time tracking.
-- Continuous technical and project documentation.
+```powershell
+git clone https://github.com/Albano277/CyberShield.git
+cd CyberShield
+npm.cmd --prefix backend ci
+npm.cmd --prefix frontend ci
+```
+
+### Local development and testing
+
+The recommended independently isolated development workflow is automated testing against the Firestore Emulator and mocked frontend authentication/API responses. Do not point tests at production. Full authenticated local end-to-end setup requires a matching Firebase authentication project, approved user role documents and backend database credentials or emulator configuration; this final configuration has not been verified. Use the deployed application for authenticated demonstrations.
+
+From the repository root:
+
+```powershell
+npx.cmd --yes firebase-tools@15.40.0 emulators:exec --only firestore --project demo-cybershield "npm.cmd --prefix backend test"
+npm.cmd --prefix frontend test -- --run
+npm.cmd --prefix frontend run build
+```
+
+The emulator uses port 8081 and the isolated project `demo-cybershield`. The backend tests guard against accidental production database access. CI explicitly sets `FIRESTORE_EMULATOR_HOST=127.0.0.1:8081`.
+
+For a local frontend development server, run `npm.cmd --prefix frontend run dev` and open http://localhost:5173. The default API URL is http://localhost:8080. For backend startup only, run `npm.cmd --prefix backend start` in another terminal. These commands do not establish authenticated local database connectivity. Do not supply production credentials for local tests.
+
+### Docker setup and verification
+
+From the repository root:
+
+```powershell
+docker build -t cybershield-root:final .
+docker run -d --name cybershield-root-test -p 8082:8080 cybershield-root:final
+curl.exe -i http://localhost:8082/api/health
+docker exec cybershield-root-test whoami
+docker stop cybershield-root-test
+docker rm cybershield-root-test
+```
+
+Expected health response: HTTP 200; runtime user: `node`. Wait for startup before issuing requests. The root Dockerfile builds the backend, installs production dependencies only, and uses an allowlisted build context. The existing service Dockerfiles remain in use for Compose and Cloud Run.
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose logs --tail=30 backend
+curl.exe -i http://localhost:8080/api/health
+curl.exe -i http://localhost:8080/api/incidents
+curl.exe -I http://localhost:3000
+docker compose down
+```
+
+Expected results: both containers running, backend health HTTP 200, unauthenticated incidents HTTP 401, frontend HTTP 200. The frontend is available at http://localhost:3000 while Compose is running. These checks passed December 18. Authenticated Firestore operations through final local Compose remain unverified. The frontend uses a multi-stage build and unprivileged Nginx; both service images preserve non-root execution. Compose uses a shared bridge network and browser-facing API URL.
+
+## Automated Testing and Verification
+
+| Suite | Passing tests |
+|---|---:|
+| Backend (Jest/Supertest) | 37 |
+| Frontend (Vitest/React Testing Library) | 40 |
+| Total | 77 |
+
+Backend tests cover validation, health, persistence, authentication, role enforcement, assignments, and investigation updates. Frontend tests cover rendering, reporting, status, details, findings, login/logout, role-specific controls, and eight filtering acceptance tests. The final pipeline #47 passed all four jobs in 2m 51s; the frontend report explicitly shows 40/40 tests. Backend 37/37 was verified during the authentication/RBAC milestone and subsequent backend CI jobs passed.
+
+## Cloud Deployment and CI/CD
+
+Project: `cybershield-albano`; region: `us-central1`; services: `cybershield-backend` and `cybershield-frontend`; container port: 8080. The initial deployment used Cloud Build and Artifact Registry. `frontend/cloudbuild.yaml` preserves the frontend build configuration.
+
+The workflow `.github/workflows/ci-cd.yml` runs backend and frontend tests on pushes and pull requests, then verifies both Compose image builds. Successful pushes to main trigger keyless Google Cloud authentication, commit-tagged image builds and pushes, deployment of both services and health checks. Feature-branch deployments are intentionally skipped. The root Dockerfile was independently tested locally; CI verifies the service Dockerfiles through Compose.
+
+| Final pipeline #47 | Result | Duration |
+|---|---|---|
+| Backend tests | Passed | 24s |
+| Frontend tests | Passed | 19s |
+| Docker builds | Passed | 42s |
+| Cloud Run deployment | Passed | 1m 23s |
+| Overall | Success | 2m 51s |
+
+Workload Identity Federation restricts deployment identity to the repository and main branch. A dedicated deployment service account is separate from the backend runtime service account. No permanent service account keys are required. The frontend API URL is supplied at build time. Firebase web configuration identifies the project and is not a service account secret; passwords and private credentials must not be committed.
+
+### Deployment safeguards and monitoring
+
+Concurrency protection prevents overlapping production deployments. Previous working revisions are captured before deployment; automatic rollback logic and post-rollback health checks are implemented. A simulated feature-branch test failure blocked Docker builds; manual rollback and restoration were verified, including persistent Firestore data. Automatic rollback on an actual production deployment failure remains untested.
+
+To roll back manually, open Cloud Run, select the affected service, open revision history and Manage traffic, direct 100% of traffic to a previously verified compatible revision, then verify health, application access and Firestore records. Consider frontend/backend compatibility before changing traffic.
+
+Cloud Run built-in monitoring and logs were reviewed December 16: request latency, CPU, memory, instance activity, startup logs, deployment/audit events and HTTP 200 health checks. Custom uptime checks and alerting policies remain future enhancements.
+
+### Troubleshooting
+
+| Symptom | Resolution or diagnostic |
+|---|---|
+| PowerShell blocks npm.ps1 | Use npm.cmd; do not weaken execution policy. |
+| Docker engine unavailable | Start Docker Desktop or Docker service; check docker info. |
+| Empty reply immediately after startup | Wait for readiness, inspect docker compose logs, retry health. |
+| Port conflict | Check listeners; adjust host port and frontend VITE_API_URL, rebuild. |
+| Backend disconnected | Check health endpoint, API URL and browser/network logs. |
+| HTTP 401 | Sign in with a valid account; check token handling. |
+| HTTP 403 after login | Verify exact Firebase UID, Firestore users collection and role field; check for trailing spaces. |
+| Cloud build HTTP 403 | Review build identity IAM; initial issue resolved with Cloud Run Builder role. |
+| Image upload network error | Initial frontend upload resolved using Cloud Build. |
+| Cannot find module './firestore' | Include required modules in Dockerfile; hotfix PR #12 resolved this. |
+| Node dependency engine warning | Review compatible versions; Firebase dependency versions were adjusted for Node 22. Avoid forced audit fixes. |
+
+## Agile Development and Evidence
+
+| Sprint | Dates | Outcomes |
+|---|---|---|
+| 1: MVP | Dec 7-13 | Core incident workflow, dashboard, Docker, initial cloud deployment |
+| 2: Production Ready | Dec 14-16 | Automated tests, CI/CD, Firestore, rollback safeguards, monitoring review |
+| 3: Feature Implementation | Dec 17-20 | Incident type, details, findings, authentication, RBAC, filtering, final Docker and cloud verification |
+
+Instructor feedback after Sprint 1 prioritized persistent storage and authentication; both were implemented. Sprint 3 final implementation board shows seven of nine stories complete, 28 of 36 story points. CS-33 (MITRE ATT&CK) and CS-39 (advanced statistics) are deferred. Basic dashboard counts are implemented. Jira tracks stories, subtasks and time; Confluence records decisions, evidence and retrospectives.
+
+Feature branches, descriptive commits, pull requests, manual review and automated checks were used throughout. Selected evidence:
+
+| PR | Milestone |
+|---|---|
+| [#6](https://github.com/Albano277/CyberShield/pull/6) | Docker containerization |
+| [#7](https://github.com/Albano277/CyberShield/pull/7) | Cloud deployment |
+| [#8](https://github.com/Albano277/CyberShield/pull/8) | Automated tests |
+| [#9](https://github.com/Albano277/CyberShield/pull/9) | Secure CI/CD |
+| [#11](https://github.com/Albano277/CyberShield/pull/11), [#12](https://github.com/Albano277/CyberShield/pull/12) | Firestore and startup hotfix |
+| [#14](https://github.com/Albano277/CyberShield/pull/14) | Safe deployment and rollback |
+| [#16](https://github.com/Albano277/CyberShield/pull/16), [#17](https://github.com/Albano277/CyberShield/pull/17), [#18](https://github.com/Albano277/CyberShield/pull/18) | Type, details, findings |
+| [#19](https://github.com/Albano277/CyberShield/pull/19) | Authentication and RBAC |
+| [#20](https://github.com/Albano277/CyberShield/pull/20) | Combined filtering |
+| [#21](https://github.com/Albano277/CyberShield/pull/21) | Root Dockerfile and final verification |
+
+[GitHub Actions history](https://github.com/Albano277/CyberShield/actions) â€” final technical merge `b71328e`.
 
 ## AI-Assisted Development
 
@@ -220,7 +242,7 @@ ChatGPT assisted with:
 - Generating the frontend Cloud Build YAML configuration.
 - Developing manual API validation commands and reviewing deployment results.
 
-### Sprint 2 — AI-Assisted Automated Testing
+### Sprint 2 â€” AI-Assisted Automated Testing
 December 14, 2026
 
 #### AI Tool Used: ChatGPT
@@ -258,7 +280,7 @@ All AI-generated testing code was reviewed and executed locally. Eight backend t
 
 AI assistance accelerated test development while maintaining human oversight, security awareness, and responsibility for implementation decisions.
 
-### Sprint 2 — AI-Assisted CI/CD Implementation
+### Sprint 2 â€” AI-Assisted CI/CD Implementation
 December 14, 2026
 
 #### AI Tool Used: ChatGPT
@@ -299,10 +321,10 @@ I reviewed the AI-assisted configuration, corrected YAML formatting errors, veri
 
 The complete CI/CD pipeline successfully executed in 1 minute and 36 seconds following the merge of pull request #9. Furthermore, manual post-deployment testing confirmed successful incident reporting, investigation status updates, and frontend and backend connectivity.
 
-AI assistance accelerated implementation and troubleshooting while maintaining human oversight and security considerations. Deployment rollback verification remains pending.
+AI assistance accelerated implementation and troubleshooting while maintaining human oversight and security considerations. Rollback was subsequently implemented and manually verified on December 16.
 
 
-### Sprint 2 — AI-Assisted Firestore Integration and Troubleshooting
+### Sprint 2 â€” AI-Assisted Firestore Integration and Troubleshooting
 December 15, 2026
 
 ChatGPT assisted with persistent database integration, isolated emulator testing, runtime IAM configuration, CI/CD changes, and diagnosis of a failed Cloud Run deployment.
@@ -323,7 +345,7 @@ This correction includes both application modules while preserving the existing 
 
 I reviewed the Cloud Run logs, rebuilt the corrected image, verified container startup on port 8080, and confirmed incident retrieval returned HTTP 200 against the emulator. I committed the correction on a hotfix branch and merged pull request #12 after successful checks. The subsequent automated deployment succeeded. I also compared the live incident record with its Firestore document and verified persistence after redeployment. AI assistance helped identify the root cause, but the implementation and verification remained my responsibility.
 
-#### AI-Assisted Safe Deployment and Rollback — December 16, 2026
+#### AI-Assisted Safe Deployment and Rollback â€” December 16, 2026
 
 ChatGPT assisted with implementing deployment failure handling, concurrency protection, previous Cloud Run revision capture, and automatic rollback logic for Jira CS-50, CS-55, and CS-56.
 
@@ -389,7 +411,7 @@ to create responsive incident statistic cards:
   gap: 16px;
   margin-bottom: 24px;
 }
-``` 
+```
 
 ### Docker Containerization Assistance
 
@@ -438,7 +460,7 @@ verified in the browser. Conflicting default Vite styles
 were identified and corrected.
 
 The Docker and local API configuration was reviewed against
-the application requirements. Manual browser-based end-to-end testing was successfully completed in the local Docker and deployed Google Cloud environments. Automated testing was subsequently implemented during Sprint 2.
+the application requirements. Manual browser-based end-to-end testing was completed in the original MVP local Docker environment and in Google Cloud. Final local authenticated database operations remain unverified. Automated testing was subsequently implemented during Sprint 2.
 
 AI-generated code is subject to human review, security
 considerations, and functional testing before production
@@ -454,51 +476,40 @@ Additional AI usage, development decisions, and supporting
 screenshots are documented in Confluence.
 
 
-## Security Considerations
+### Sprint 3 - AI-assisted security and filtering
 
-- Secure authentication and authorization.
-- Least-privilege access to investigation records.
-- Input validation and appropriate error handling.
-- Secure management of credentials and environment variables.
-- No hardcoded credentials or sensitive information in the repository.
-- Synthetic cybersecurity incident data for development and testing.
+ChatGPT assisted with incident classification, detail views, investigation findings, Firebase authentication, backend authorization, role administration, assignment controls, filtering and regression tests. These are task summaries rather than verbatim prompts. I reviewed generated changes, corrected file placement and test failures, ran automated tests, inspected production behavior and approved each merge.
 
-### Firestore Runtime Security — December 15, 2026
+Example from `frontend/src/App.jsx` (combined filtering):
 
-- A dedicated backend runtime service account is configured for Cloud Run, separate from the CI/CD deployment identity.
-- Local and CI database tests use the Firestore Emulator rather than production records.
-- The production API remains publicly accessible; application authentication and role-based authorization are not yet implemented. Use synthetic incident data only.
+```javascript
+const filteredIncidents = incidents.filter(incident =>
+  (!severityFilter || incident.severity === severityFilter) &&
+  (!statusFilter || incident.status === statusFilter) &&
+  (!typeFilter || (incident.type || 'Unclassified') === typeFilter)
+)
+```
 
-### Dependency Security Audit — December 14, 2026
+Filtering operates on already authorized records and does not modify Firestore. Eight new tests verified filtering, combined criteria, reset, empty results, legacy records and absence of API mutations. Production testing verified combined High/Resolved/Phishing filters, reset and no-match feedback.
 
-Following the installation of automated testing frameworks,
-npm security audits were performed on both the frontend
-and backend dependencies.
+Example from the root `Dockerfile` (AI-assisted, PR #21):
 
-| Audit | Result |
-|---|---|
-| Backend production dependencies | 0 vulnerabilities |
-| Backend development dependencies | 18 moderate vulnerabilities |
-| Frontend dependencies | 0 vulnerabilities |
+```dockerfile
+USER node
+RUN npm ci --omit=dev
+COPY --chown=node:node backend/server.js backend/firestore.js backend/auth.js backend/authorization.js ./
+```
 
-The backend vulnerabilities were identified in development
-dependencies associated with the testing framework.
+The root image built in 8.7 seconds, ran as `node`, and returned HTTP 200 for health. The root Dockerfile contains an explicit AI-assistance comment. AI assistance is also documented in pull requests and Confluence. Production role verification identified accidental whitespace in Firestore collection/document identifiers and fields; correcting the identifiers restored access without weakening authorization. Admin role changes and assignment, analyst restrictions, findings updates and unauthenticated HTTP 401 were verified.
 
-The following command verified that no known vulnerabilities
-were reported in the backend production dependencies:
+## Security Considerations and Known Limitations
 
-    npm audit --omit=dev
-
-Forced dependency updates were avoided because npm indicated
-that they could introduce breaking changes.
-
-The backend production Docker image excludes development
-dependencies using:
-
-    npm ci --omit=dev
-
-The remaining development dependency vulnerabilities will
-require further review and remediation. These audit results predate the Firestore SDK installation and should be rechecked.
+- Firebase authentication and server-side role/assignment enforcement are implemented. Role information displayed by the frontend is loaded at session initialization; refresh or sign in again after role changes. Backend authorization is checked on requests.
+- Use only synthetic incidents. This academic prototype is not a certified production security product. No passwords or private service account keys should be published.
+- Authenticated local Compose database operations and a complete independent local authentication setup remain unverified; production authenticated operations and isolated automated tests passed.
+- Automatic rollback on a real deployment failure remains untested; manual rollback and restoration passed.
+- Custom uptime checks, alerts, detailed investigation audit trails, evidence attachments, MITRE ATT&CK mapping and advanced analytics are future work.
+- Historical December 14 npm audits reported zero backend production and frontend vulnerabilities and 18 moderate backend development vulnerabilities. These results predate later SDK changes and are not current security guarantees. Re-run `npm audit` in both service directories and `npm audit --omit=dev` for production dependencies; review remediation without forced breaking upgrades.
 
 ## Project Resources
 
@@ -508,371 +519,9 @@ require further review and remediation. These audit results predate the Firestor
 - [Live CyberShield Application](https://cybershield-frontend-673868771437.us-central1.run.app)
 - [Google Cloud Backend Health Endpoint](https://cybershield-backend-673868771437.us-central1.run.app/api/health)
 
-## Setup and Installation
-
-### Prerequisites
-
-- Node.js 22 and npm for running the frontend and backend outside Docker.
-- Java 21 for local Firestore Emulator execution.
-- Docker Engine and Docker Compose v2 (Docker Desktop on Windows or macOS, or Docker Engine with the Compose plugin on Linux).
-- Git
-- Visual Studio Code
-- Windows PowerShell or another compatible terminal
-
-### Clone the Repository
-
-```bash
-git clone https://github.com/Albano277/CyberShield.git
-cd CyberShield
-```
-
-### Local Firestore Emulator Setup
-
-From the repository root, start the isolated emulator in a separate terminal:
-
-```powershell
-npx.cmd --yes firebase-tools@15.40.0 emulators:start --only firestore --project demo-cybershield
-```
-
-Keep the emulator running. Use the demo project for local development, not the production database.
-
-### Backend Setup
-
-From the project root, open another terminal and run:
-
-```powershell
-cd backend
-npm.cmd ci
-$env:FIRESTORE_EMULATOR_HOST = "127.0.0.1:8081"
-$env:GOOGLE_CLOUD_PROJECT = "demo-cybershield"
-npm.cmd start
-```
-
-Keep the backend terminal running while using the application.
-
-### Frontend Setup
-
-Open a separate terminal from the project root and run:
-
-```powershell
-cd frontend
-npm.cmd install
-npm.cmd run dev
-```
-
-Open the local application in your browser:
-
-http://localhost:5173/
-
-### Troubleshooting
-
-- If PowerShell blocks npm.ps1 due to execution policy
-  restrictions, use npm.cmd instead of npm.
-- If the dashboard displays Backend Disconnected,
-  verify that the backend server is running and that
-  the frontend API configuration is correct.
-- If frontend styling appears incorrect, check App.css
-  and index.css for conflicting global styles.
-- If Docker commands report that the Engine is unavailable,
-  start Docker Desktop and wait for the Engine to become
-  ready. On Linux, start the Docker service, then verify
-  connectivity with `docker info` and check Compose with
-  `docker compose version`.
-- If a port is already in use, identify the process using
-  host port 3000 or 8080 and stop it, or change the host-side
-  port mapping in `compose.yaml`. If changing the backend's
-  host port, also update the frontend build argument
-  `VITE_API_URL` to the new browser-accessible backend URL
-  and rebuild the frontend.
-  On Windows PowerShell, inspect listeners with
-  `Get-NetTCPConnection -LocalPort 3000,8080 -State Listen`;
-  on Linux, use `sudo ss -ltnp | grep -E ':(3000|8080)'`.
-  For example, map a conflicting frontend host port as
-  `"3001:8080"`. If host port 8080 is occupied, map the
-  backend as `"8081:8080"` and set `VITE_API_URL` to
-  `http://localhost:8081` before rebuilding.
-
-### Automated Testing
-
-Automated backend and frontend testing is configured. Follow the Automated Testing Procedures above. Manual verification complements the automated suite.
-
-### Docker Containerization
-
-Docker containerization is configured for local development:
-
-- `backend/Dockerfile` uses `node:22-slim`, installs production
-  dependencies with `npm ci --omit=dev`, and runs as the
-  non-root `node` user.
-- `frontend/Dockerfile` builds the React/Vite app with
-  `node:22-slim`, then serves `dist` with the unprivileged
-  `nginxinc/nginx-unprivileged` image on container port 8080.
-- `backend/.dockerignore` and `frontend/.dockerignore` exclude
-  local dependencies, generated output, Git metadata, npm
-  debug logs, environment files, coverage, and temporary files.
-- `compose.yaml` builds both services and connects them to a
-  shared Docker bridge network. The frontend receives
-  `VITE_API_URL=http://localhost:8080` at build time because
-  API requests originate in the user's browser. Neither service
-  overrides its Dockerfile's non-root runtime configuration.
-
-#### Start the Docker Services
-
-Run these commands from the repository root after confirming
-the Docker Engine is running. The original Compose configuration predates Firestore integration; configure the backend container to reach an isolated emulator before testing incident endpoints. On Docker Desktop, the emulator must be reachable at `host.docker.internal:8081`. Do not connect local test containers to production. Full Compose database connectivity has not yet been reverified after the Firestore migration:
-
-```sh
-docker compose up --build -d
-docker compose ps
-```
-
-Open the application and API at:
-
-- Frontend: [http://localhost:3000](http://localhost:3000)
-- Backend: [http://localhost:8080](http://localhost:8080)
-
-Verify backend health and retrieve the current incident list
-(PowerShell; use `curl` on Linux or macOS):
-
-```sh
-curl.exe -f http://localhost:8080/api/health
-curl.exe -f http://localhost:8080/api/incidents
-```
-
-In PowerShell, manually report a High-severity incident, retrieve
-it, and update its investigation status:
-
-```powershell
-$incident = Invoke-RestMethod `
-  -Method Post `
-  -Uri "http://localhost:8080/api/incidents" `
-  -ContentType "application/json" `
-  -Body (@{
-    title = "Suspicious login attempt"
-    description = "Manual verification incident"
-    severity = "High"
-  } | ConvertTo-Json)
-
-$incident
-$incidents = Invoke-RestMethod -Uri "http://localhost:8080/api/incidents"
-$incidents | Where-Object { $_.id -eq $incident.id }
-
-Invoke-RestMethod `
-  -Method Patch `
-  -Uri "http://localhost:8080/api/incidents/$($incident.id)" `
-  -ContentType "application/json" `
-  -Body (@{ status = "Investigating" } | ConvertTo-Json)
-```
-
-Manual verification confirmed incident reporting, severity
-classification, retrieval, and investigation status updates.
-Use `docker compose logs --tail=100` to inspect service logs.
-Stop and remove the containers and network with:
-
-```sh
-docker compose down
-```
-
-Production incident records are now stored in Firestore independently of the backend container. Persistence across Cloud Run revisions was verified on December 15.
-
-### Cloud Deployment
-
-On December 12, 2026, CyberShield was successfully deployed to Google Cloud Run.
-
-| Configuration | Value |
-|---|---|
-| Google Cloud Project | cybershield-albano |
-| Region | us-central1 |
-| Container Registry | Google Artifact Registry |
-| Build Service | Google Cloud Build |
-| Backend Service | cybershield-backend |
-| Frontend Service | cybershield-frontend |
-| Container Port | 8080 |
-| Minimum Instances | 0 |
-| Maximum Instances | 1 |
-
-#### Live Application URLs
-
-- [CyberShield Live Application](https://cybershield-frontend-673868771437.us-central1.run.app)
-- [Backend Health Endpoint](https://cybershield-backend-673868771437.us-central1.run.app/api/health)
-
-#### Deployment Process
-
-- Created a dedicated Google Cloud project.
-- Enabled Cloud Run, Cloud Build, and Artifact Registry APIs.
-- Cloned the GitHub repository into Google Cloud Shell.
-- Built and deployed the backend container.
-- Verified the backend health endpoint.
-- Configured the frontend with the deployed backend URL.
-- Built and uploaded the frontend container using Google Cloud Build.
-- Successfully deployed the frontend to Cloud Run.
-- Verified frontend and backend communication.
-
-The frontend build configuration is preserved in `frontend/cloudbuild.yaml`.
-
-#### Deployment Challenges and Solutions
-
-During the initial backend deployment, Google Cloud returned an HTTP 403 permissions error. I resolved this issue by assigning the Cloud Run Builder role to the build service account.
-
-Furthermore, attempts to push the frontend Docker image directly from Google Cloud Shell encountered network connectivity errors. With assistance from ChatGPT, I resolved this issue by using Google Cloud Build to build and upload the container image to Artifact Registry.
-
-Both services were subsequently deployed successfully.
-
-#### Manual Cloud Testing
-
-| Test | Result |
-|---|---|
-| Backend health endpoint | Passed - HTTP 200 |
-| Frontend and backend connectivity | Passed |
-| Incident reporting | Passed |
-| Severity classification | Passed |
-| Incident retrieval | Passed |
-| Investigation status updates | Passed |
-| Frontend required-field validation | Passed |
-| Backend empty-request validation | Passed - HTTP 400 |
-| Dashboard statistics updates | Passed |
-
-### Automated CI/CD and Cloud Deployment
-December 14, 2026
-
-CyberShield successfully implemented a complete GitHub Actions CI/CD pipeline that automates testing, Docker image builds, and deployment to Google Cloud Run.
-
-#### Pipeline Workflow
-
-1. Execute backend automated tests using Jest and Supertest.
-2. Execute frontend automated tests using Vitest and React Testing Library.
-3. Verify Docker builds for both application services.
-4. Authenticate to Google Cloud using Workload Identity Federation.
-5. Build and push commit-specific Docker images to Artifact Registry.
-6. Deploy backend and frontend containers to Google Cloud Run.
-7. Perform post-deployment health checks.
-
-#### Deployment Security
-
-- Keyless authentication using Workload Identity Federation and OpenID Connect (OIDC).
-- Dedicated deployment service account.
-- IAM permissions assigned following least-privilege principles.
-- Automated deployment restricted to the main branch.
-- No permanent service account keys stored in GitHub.
-- Deployment occurs only after successful testing and Docker build verification.
-
-#### CI/CD Verification Results
-
-| Pipeline Job | Result | Duration |
-|---|---|---|
-| Backend Automated Tests | Passed | 11 seconds |
-| Frontend Automated Tests | Passed | 11 seconds |
-| Docker Build Verification | Passed | 14 seconds |
-| Google Cloud Run Deployment | Passed | 59 seconds |
-| Complete Pipeline | Success | 1 minute 36 seconds |
-
-#### Development Evidence
-
-- Pull request: [#9 — Secure CI/CD Pipeline](https://github.com/Albano277/CyberShield/pull/9)
-- Merge commit: `9031956`
-- Workflow configuration: `.github/workflows/ci-cd.yml`
-- [GitHub Actions Execution History](https://github.com/Albano277/CyberShield/actions)
-
-Post-deployment verification confirmed successful frontend and backend connectivity, incident reporting, investigation status updates, and dashboard statistics.
-
-Commit-specific Docker image tags support deployment traceability and rollback procedures. On December 16, 2026, deployment concurrency protection, previous revision capture, automatic rollback logic, and post-rollback health checks were implemented. Manual rollback and production restoration were successfully verified. Automatic rollback execution during a deployment failure remains untested.
-
-### Persistent Firestore Integration — December 15, 2026
-
-The Express backend now uses Google Cloud Firestore to store incident records in the `incidents` collection. Records include an ID, title, description, severity, status, and creation timestamp. The Firestore Emulator provides isolated database testing locally and in GitHub Actions.
-
-#### Deployment Troubleshooting
-
-The initial deployment following pull request #11 failed because the Docker image did not contain `firestore.js`. Google Cloud Logs Explorer identified the missing module. Pull request #12 corrected the Dockerfile, and local container startup and incident retrieval were verified before merging.
-
-#### Production Verification
-
-| Verification | Result |
-|---|---|
-| Backend automated test job with emulator | Passed |
-| Frontend automated tests | 8 passed |
-| Docker build verification | Passed |
-| Cloud Run deployment | Passed |
-| Workflow #16, attempt #2 | Success — 1 minute 54 seconds |
-| Incident creation and retrieval | Passed |
-| Firestore document and dashboard status match | Passed |
-| Persistence across backend redeployment | Passed |
-| Latest backend revision | `cybershield-backend-00007-4zd` — 100% traffic |
-
-#### Development Evidence
-
-- [Pull request #11 — Firestore integration](https://github.com/Albano277/CyberShield/pull/11)
-- [Pull request #12 — Docker startup hotfix](https://github.com/Albano277/CyberShield/pull/12)
-- [Successful CI/CD workflow #16](https://github.com/Albano277/CyberShield/actions/runs/49714539496)
-- Jira: CS-8 and CS-45.
-
-## Safe Deployment and Rollback — December 16, 2026
-
-### Deployment Safeguards
-
-- Automated tests must pass before Docker builds and production deployment.
-- Production deployment is restricted to the main branch.
-- Concurrency protection prevents overlapping production deployments.
-- Previous Cloud Run revisions are captured before deployment.
-- Automatic rollback logic restores previous revisions when deployment or post-deployment verification fails.
-- Post-rollback health checks verify application availability.
-
-### Testing and Verification
-
-| Test | Result |
-|---|---|
-| Intentional frontend test failure — Workflow #20 | Expected failure; Docker builds skipped |
-| Restored frontend tests — Workflow #21 | Passed |
-| Rollback configuration — Workflow #22 | Passed |
-| Manual Cloud Run rollback | Successful |
-| Production traffic restoration | Successful |
-| Firestore data persistence | Verified |
-| Production deployment — Workflow #24 | Passed in 2m 32s |
-
-### Manual Rollback Procedure
-
-1. Open Google Cloud Console and navigate to Cloud Run.
-2. Select the affected CyberShield service.
-3. Open Revision History and select Manage traffic.
-4. Send 100% of traffic to a previously verified working revision.
-5. Save the configuration and verify application connectivity.
-6. Confirm that existing Firestore incident records remain accessible.
-
-During testing, backend traffic was successfully redirected to revision `cybershield-backend-00007-4zd` and subsequently restored to `cybershield-backend-00008-p96`.
-
-### Verification Limitations
-
-Manual rollback and production restoration were successfully tested. Automatic rollback is implemented but has not been exercised during a production deployment failure. The simulated feature-branch test failure verified that failed tests prevent subsequent Docker builds; production deployment is independently restricted to the main branch.
-
-### Related Project Resources
-
-- [Pull Request #14](https://github.com/Albano277/CyberShield/pull/14)
-- [CS-50: Safe Deployment and Rollback](https://cybershieldalbano.atlassian.net/browse/CS-50)
-- [CS-55: Deployment Failure Handling](https://cybershieldalbano.atlassian.net/browse/CS-55)
-- [CS-56: Rollback Testing](https://cybershieldalbano.atlassian.net/browse/CS-56)
-
-## Current MVP Limitations
-
-- A separate incident type field is not yet implemented.
-- Full local Docker Compose database connectivity requires re-verification after the Firestore migration.
-- User authentication and role-based authorization are not yet implemented.
-- Automatic rollback is implemented, but execution during a production deployment failure has not yet been verified. Manual rollback and production restoration were successfully tested.
-- Cloud monitoring and logging configuration remain pending.
-- Advanced incident filtering, investigation findings, and additional reporting features are planned for future development.
-- Backend development dependencies have 18 moderate vulnerabilities requiring further review and remediation.
-
-## Future Enhancements
-
-- Evidence attachments for screenshots and security logs.
-- Investigation activity logs and audit trails.
-
 ## Author
 
 Maria Albano
-
 Cybersecurity Senior | CompTIA Security+ Certified
-
 American International College
-
 CMP2600 - Modern Technologies
-
-Instructor: Dr. Hector M. Molina
